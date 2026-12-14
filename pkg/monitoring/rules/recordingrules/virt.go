@@ -48,12 +48,7 @@ func virtRecordingRules(namespace string) []operatorrules.RecordingRule {
 				Help:        "The number of virt-controller pods that are running.",
 			},
 			MetricType: operatormetrics.GaugeType,
-			Expr: intstr.FromString(
-				fmt.Sprintf(
-					"count(kube_pod_status_phase{pod=~'virt-controller-.*', namespace='%s', phase='Running'} == 1) or vector(0)",
-					namespace,
-				),
-			),
+			Expr:       intstr.FromString(podsRunningExpr(namespace, "controller")),
 		},
 		{
 			MetricsOpts: operatormetrics.MetricOpts{
@@ -73,10 +68,7 @@ func virtRecordingRules(namespace string) []operatorrules.RecordingRule {
 				Help:        "The number of virt-controller pods that are ready.",
 			},
 			MetricType: operatormetrics.GaugeType,
-			Expr: intstr.FromString(
-				fmt.Sprintf("sum(kube_pod_status_ready{pod=~'virt-controller-.*', namespace='%s', condition='true'} * "+
-					" on(pod, namespace) kubevirt_virt_controller_ready_status{namespace='%s'}) or vector(0)", namespace, namespace),
-			),
+			Expr:       intstr.FromString(readyExpr(namespace, "controller", "kubevirt_virt_controller_ready_status")),
 		},
 		{
 			MetricsOpts: operatormetrics.MetricOpts{
@@ -96,12 +88,7 @@ func virtRecordingRules(namespace string) []operatorrules.RecordingRule {
 				Help:        "The number of virt-operator pods that are running.",
 			},
 			MetricType: operatormetrics.GaugeType,
-			Expr: intstr.FromString(
-				fmt.Sprintf(
-					"count(kube_pod_status_phase{pod=~'virt-operator-.*', namespace='%s', phase='Running'} == 1) or vector(0)",
-					namespace,
-				),
-			),
+			Expr:       intstr.FromString(podsRunningExpr(namespace, "operator")),
 		},
 		{
 			MetricsOpts: operatormetrics.MetricOpts{
@@ -110,10 +97,7 @@ func virtRecordingRules(namespace string) []operatorrules.RecordingRule {
 				Help:        "The number of virt-operator pods that are ready.",
 			},
 			MetricType: operatormetrics.GaugeType,
-			Expr: intstr.FromString(
-				fmt.Sprintf("sum(kube_pod_status_ready{pod=~'virt-operator-.*', condition='true', namespace='%s'} * "+
-					"on (pod) kubevirt_virt_operator_ready_status{namespace='%s'}) or vector(0)", namespace, namespace),
-			),
+			Expr:       intstr.FromString(readyExpr(namespace, "operator", "kubevirt_virt_operator_ready_status")),
 		},
 		{
 			MetricsOpts: operatormetrics.MetricOpts{
@@ -138,4 +122,41 @@ func virtRecordingRules(namespace string) []operatorrules.RecordingRule {
 			),
 		},
 	}
+}
+
+// workloadReplicasExpr is the Deployment replica count for virt-controller
+// and virt-operator.
+func workloadReplicasExpr(namespace, component string) string {
+	return fmt.Sprintf("kube_deployment_status_replicas{namespace='%s', deployment='virt-%s'}", namespace, component)
+}
+
+// podsRunningExpr falls back to "up", then to the workload's replica count.
+func podsRunningExpr(namespace, component string) string {
+	runningExpr := fmt.Sprintf(
+		"count(kube_pod_status_phase{pod=~'virt-%s-.*', namespace='%s', phase='Running'} == 1)",
+		component, namespace,
+	)
+	upFallbackExpr := fmt.Sprintf(
+		"sum(up{namespace='%s', pod=~'virt-%s-.*'})",
+		namespace, component,
+	)
+	workloadFallbackExpr := fmt.Sprintf("sum(%s)", workloadReplicasExpr(namespace, component))
+	return fmt.Sprintf("%s or %s or %s", runningExpr, upFallbackExpr, workloadFallbackExpr)
+}
+
+// readyExpr falls back to the self-reported gauge, then to a real 0
+// (a Running pod whose own scrape is down, or 0 replicas).
+func readyExpr(namespace, component, readyStatusMetric string) string {
+	joinExpr := fmt.Sprintf(
+		"kube_pod_status_ready{pod=~'virt-%s-.*', namespace='%s', condition='true'} * on(pod, namespace) %s{namespace='%s'}",
+		component, namespace, readyStatusMetric, namespace,
+	)
+	selfReportedExpr := fmt.Sprintf("%s{namespace='%s'}", readyStatusMetric, namespace)
+	scrapeDownExpr := fmt.Sprintf(
+		"count(kube_pod_status_phase{pod=~'virt-%s-.*', namespace='%s', phase='Running'} == 1 "+
+			"and on(pod, namespace) up{pod=~'virt-%s-.*', namespace='%s'} == 0) * 0",
+		component, namespace, component, namespace,
+	)
+	zeroReplicasExpr := fmt.Sprintf("sum(%s == 0)", workloadReplicasExpr(namespace, component))
+	return fmt.Sprintf("sum(%s) or sum(%s) or (%s) or (%s)", joinExpr, selfReportedExpr, scrapeDownExpr, zeroReplicasExpr)
 }
