@@ -33,6 +33,7 @@ func All(namespace string) []operatorrules.RecordingRule {
 func sets(namespace string) [][]operatorrules.RecordingRule {
 	return [][]operatorrules.RecordingRule{
 		apiRecordingRules,
+		gpuRecordingRules,
 		nodesRecordingRules,
 		operatorRecordingRules,
 		virtRecordingRules(namespace),

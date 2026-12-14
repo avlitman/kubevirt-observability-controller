@@ -47,6 +47,7 @@ const (
 	VMIStorage   Name = "vmi-storage"
 	VMIVCPU      Name = "vmi-vcpu"
 	VMIDirtyRate Name = "vmi-dirty-rate"
+	VMIGPU       Name = "vmi-gpu"
 
 	VMIInterfaces Name = "vmi-interfaces"
 	VMIHotplug    Name = "vmi-hotplug"
@@ -150,6 +151,10 @@ var All = []Group{
 	{
 		Name:        VMIDirtyRate,
 		Description: "Guest memory dirty rate",
+	},
+	{
+		Name:        VMIGPU,
+		Description: "Guest GPU utilization",
 	},
 
 	{

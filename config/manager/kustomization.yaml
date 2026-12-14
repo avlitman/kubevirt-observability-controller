@@ -3,6 +3,6 @@ resources:
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 images:
-- name: controller
-  newName: registry:5000/virt-observability-controller
-  newTag: latest
+- digest: sha256:a153e15a49591093f5d1d93ea4c307f7627ce5160f486b750700350488f2eb79
+  name: controller
+  newName: registry.redhat.io/container-native-virtualization/virt-observability-controller-rhel9

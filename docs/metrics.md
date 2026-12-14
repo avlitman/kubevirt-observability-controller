@@ -135,6 +135,11 @@
 | pvc:kubevirt_vmsnapshot_labels:info | `vm-snapshot` | Recording rule | Gauge | Returns the labels of the persistent volume claims that are used for restoring virtual machines. |
 | vm:kubevirt_vmsnapshot_disks_restored:sum | `vm-snapshot` | Recording rule | Gauge | Returns the total number of virtual machine disks restored from the source virtual machine. |
 | vm:kubevirt_vmsnapshot_restored_bytes:sum | `vm-snapshot` | Recording rule | Gauge | Returns the amount of space in bytes restored from the source virtual machine. |
+| vmi:kubevirt_vmi_gpu_fb_free:sum | `vmi-gpu` | Recording rule | Gauge | Framebuffer memory free (in bytes) of the GPU passed through to a virtual machine instance. |
+| vmi:kubevirt_vmi_gpu_fb_used:sum | `vmi-gpu` | Recording rule | Gauge | Framebuffer memory used (in bytes) of the GPU passed through to a virtual machine instance. |
+| vmi:kubevirt_vmi_gpu_gr_engine_active_ratio:sum | `vmi-gpu` | Recording rule | Gauge | Ratio (0-1) of the time the graphics engine was active on the GPU passed through to a virtual machine instance. |
+| vmi:kubevirt_vmi_gpu_mem_copy_utilization_ratio:sum | `vmi-gpu` | Recording rule | Gauge | Memory utilization (0-1) of the GPU passed through to a virtual machine instance. |
+| vmi:kubevirt_vmi_gpu_utilization_ratio:sum | `vmi-gpu` | Recording rule | Gauge | Utilization (0-1) of the time the GPU passed through to a virtual machine instance was busy. |
 | vmi:kubevirt_vmi_guest_device_driver_build_number:max | `guest-drivers` | Recording rule | Gauge | One series per outdated (VMI, device) pair, valued at the installed build number: the installed guest device driver build is below the minimum known for that device and guest OS version. |
 | vmi:kubevirt_vmi_guest_queue_length:sum | `vmi-cpu` | Recording rule | Gauge | Guest queue length. |
 | vmi:kubevirt_vmi_memory_available_bytes:sum | `vmi-memory` | Recording rule | Gauge | Sum of available memory bytes per VMI (aggregated by name, namespace). |
@@ -176,6 +181,7 @@ see
 | `vmi-storage` | off | Guest block device IOPS, traffic, and latency |
 | `vmi-vcpu` | off | Per-vCPU time, wait, and delay |
 | `vmi-dirty-rate` | off | Guest memory dirty rate |
+| `vmi-gpu` | off | Guest GPU utilization |
 | `vmi-interfaces` | on | Guest network interfaces and ordinal pod interface naming |
 | `vmi-hotplug` | on | Ephemeral hotplug volumes pending migration to persistent ones |
 | `guest-agent` | on | Guest hostname, timezone, and logged-in user count |
