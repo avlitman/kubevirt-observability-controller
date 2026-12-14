@@ -205,17 +205,25 @@ var _ = Describe("Poller", func() {
 			vmClient := NewVMStatsClient(server.Client(), 0)
 			vmClient.baseURLOverride = server.URL
 
-			p := NewPoller(PollerConfig{MaxConcurrent: 10}, NewStatsCache(), vmClient, vmiStore, podStore)
+			statsCache := NewStatsCache()
+			for _, key := range []string{"ns1/win", "ns1/lin"} {
+				statsCache.Store(key, nil, &VMStats{GuestAgentVersion: "8.2.0"})
+			}
+
+			p := NewPoller(PollerConfig{MaxConcurrent: 10}, statsCache, vmClient, vmiStore, podStore)
 			p.pollOnce()
 
 			Expect(captured.VMIs).To(HaveKey("ns1/win"))
 			Expect(captured.VMIs).To(HaveKey("ns1/lin"))
-			Expect(captured.VMIs["ns1/win"].GuestGetUsers).ToNot(BeNil())
-			Expect(captured.VMIs["ns1/lin"].GuestGetUsers).To(BeNil())
-			Expect(captured.VMIs["ns1/lin"].GuestGetHostName).ToNot(BeNil())
 
-			// No poll has reported a guest agent version yet.
-			Expect(captured.VMIs["ns1/win"].GuestGetDevices).To(BeNil())
+			// Guest-common categories go to both families.
+			for _, key := range []string{"ns1/win", "ns1/lin"} {
+				Expect(captured.VMIs[key].GuestGetHostName).ToNot(BeNil(), key)
+				Expect(captured.VMIs[key].GuestGetUsers).ToNot(BeNil(), key)
+			}
+
+			Expect(captured.VMIs["ns1/win"].GuestGetDevices).ToNot(BeNil())
+			Expect(captured.VMIs["ns1/lin"].GuestGetDevices).To(BeNil())
 		})
 
 		DescribeTable("should request guest devices once a poll reports a new enough agent",

@@ -57,17 +57,16 @@ var _ = Describe("resolveVMStatsRequest", func() {
 		}
 	})
 
-	It("adds guest-common and Windows categories for mswindows guests", func() {
+	It("adds guest-common and device categories for mswindows guests", func() {
 		req := NewRequestPolicy(nil).Resolve(vmiWithOSID("mswindows"), "5.2.0")
 
 		Expect(req.DomainStats).ToNot(BeNil())
 		Expect(req.DirtyRate).ToNot(BeNil())
 		Expect(req.GuestGetHostName).ToNot(BeNil())
 		Expect(req.GuestGetTimezone).ToNot(BeNil())
-		// Filesystem info is guest-common (every guest has filesystems).
+		Expect(req.GuestGetUsers).ToNot(BeNil())
 		Expect(req.GuestGetFsInfo).ToNot(BeNil())
 
-		Expect(req.GuestGetUsers).ToNot(BeNil())
 		Expect(req.GuestGetDevices).ToNot(BeNil())
 	})
 
@@ -78,18 +77,19 @@ var _ = Describe("resolveVMStatsRequest", func() {
 		Expect(req.DirtyRate).ToNot(BeNil())
 		Expect(req.GuestGetHostName).ToNot(BeNil())
 		Expect(req.GuestGetTimezone).ToNot(BeNil())
+		// The agent answers guest-get-users on every family, so it is guest-common.
+		Expect(req.GuestGetUsers).ToNot(BeNil())
 		Expect(req.GuestGetFsInfo).ToNot(BeNil())
 
-		// Users and devices are Windows-family extras, not requested for Linux.
-		Expect(req.GuestGetUsers).To(BeNil())
+		// guest-get-devices is the one command the agent implements on Windows only.
 		Expect(req.GuestGetDevices).To(BeNil())
 	})
 
-	It("treats any non-empty, non-Windows ID as Linux", func() {
+	It("requests the guest-common categories for any non-empty, non-Windows ID", func() {
 		req := NewRequestPolicy(nil).Resolve(vmiWithOSID("some-new-distro"), "8.2.0")
 
+		Expect(req.GuestGetUsers).ToNot(BeNil())
 		Expect(req.GuestGetFsInfo).ToNot(BeNil())
-		Expect(req.GuestGetUsers).To(BeNil())
 		Expect(req.GuestGetDevices).To(BeNil())
 	})
 
@@ -102,7 +102,7 @@ var _ = Describe("resolveVMStatsRequest", func() {
 			} else {
 				Expect(req.GuestGetDevices).To(BeNil())
 			}
-			// The rest of the Windows family is version independent.
+			// The guest-common categories are version independent.
 			Expect(req.GuestGetUsers).ToNot(BeNil())
 		},
 		Entry("no poll has reported a version yet", "", false),
@@ -119,7 +119,6 @@ var _ = Describe("resolveVMStatsRequest", func() {
 	It("classifies the OS ID case-insensitively", func() {
 		req := NewRequestPolicy(nil).Resolve(vmiWithOSID("MSWindows"), "8.2.0")
 
-		Expect(req.GuestGetUsers).ToNot(BeNil())
 		Expect(req.GuestGetDevices).ToNot(BeNil())
 	})
 })

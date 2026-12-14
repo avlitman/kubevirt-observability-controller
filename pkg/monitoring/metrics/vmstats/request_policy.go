@@ -58,13 +58,8 @@ var libvirtCategories = []category{
 var guestCommonCategories = []category{
 	catGuestGetHostName,
 	catGuestGetTimezone,
+	catGuestGetUsers,
 	catGuestGetFsInfo,
-}
-
-const windowsFamily = "windows"
-
-var osFamilyCategories = map[string][]category{
-	windowsFamily: {catGuestGetUsers},
 }
 
 var guestGetDevicesMinAgent = agentVersion{major: 5, minor: 2, known: true}
@@ -124,11 +119,9 @@ func (p *RequestPolicy) Resolve(vmi *k6tv1.VirtualMachineInstance, agentVer stri
 		return buildRequest(set)
 	}
 
-	family := osFamily(id)
 	p.addCategories(set, guestCommonCategories)
-	p.addCategories(set, osFamilyCategories[family])
 
-	if family == windowsFamily && p.allows(catGuestGetDevices) {
+	if isWindowsGuest(id) && p.allows(catGuestGetDevices) {
 		switch version := parseAgentVersion(agentVer); {
 		case version.atLeast(guestGetDevicesMinAgent):
 			set[catGuestGetDevices] = true
@@ -180,11 +173,10 @@ func (v agentVersion) atLeast(min agentVersion) bool {
 	return v.minor >= min.minor
 }
 
-func osFamily(id string) string {
-	if id == "mswindows" {
-		return windowsFamily
-	}
-	return "linux"
+// isWindowsGuest gates guest-get-devices, the one command we request that the
+// guest agent implements on Windows only.
+func isWindowsGuest(id string) bool {
+	return id == "mswindows"
 }
 
 func (p *RequestPolicy) addCategories(set map[category]bool, cats []category) {

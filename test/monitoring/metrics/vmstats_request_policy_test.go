@@ -52,7 +52,7 @@ var _ = Describe("VMStats OS-based request policy", func() {
 		}, 5*time.Minute, 10*time.Second).Should(Succeed())
 	})
 
-	It("classifies the guest as fedora, driving the linux family", func() {
+	It("classifies the guest as fedora, so it is not a Windows guest", func() {
 		lines := scopedLines("kubevirt_vmi_guest_os_info")
 		Expect(lines).ToNot(BeEmpty())
 
@@ -64,23 +64,21 @@ var _ = Describe("VMStats OS-based request policy", func() {
 			}
 		}
 		Expect(found).To(BeTrue(),
-			"expected guest OS info with os_id=fedora, driving the linux classification")
+			"expected guest OS info with os_id=fedora, which must not be classified as Windows")
 	})
 
 	It("requests guest-common categories for the guest", func() {
 		Expect(scopedLines("kubevirt_vmi_guest_hostname")).ToNot(BeEmpty())
 		Expect(scopedLines("kubevirt_vmi_guest_timezone")).ToNot(BeEmpty())
+		Expect(scopedLines("kubevirt_vmi_guest_user_count")).ToNot(BeEmpty())
 	})
 
-	It("does not request the windows-family categories for a linux guest", func() {
+	It("does not request guest-get-devices for a linux guest", func() {
 		Consistently(func(g Gomega) []metrics.MetricLine {
 			out, err := metrics.Scrape(kvNamespace, metricsServiceName)
 			g.Expect(err).ToNot(HaveOccurred())
 			metricsOutput = out
-			return append(
-				scopedLines("kubevirt_vmi_guest_user_count"),
-				scopedLines("kubevirt_vmi_guest_device_driver_build_number")...,
-			)
+			return scopedLines("kubevirt_vmi_guest_device_driver_build_number")
 		}, 30*time.Second, 10*time.Second).Should(BeEmpty())
 	})
 })
