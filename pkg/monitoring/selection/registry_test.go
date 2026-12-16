@@ -121,8 +121,6 @@ var _ = Describe("Default selection", func() {
 			"kubevirt_vmi_guest_os_info",
 			// vmi-interfaces
 			"kubevirt_vmi_guest_interface_info",
-			// vmi-hotplug
-			"kubevirt_vmi_contains_ephemeral_hotplug_volume",
 			// inventory
 			"kubevirt_vmclone_info",
 			"kubevirt_vmclone_create_date_timestamp_seconds",
@@ -153,7 +151,6 @@ var _ = Describe("Default selection", func() {
 		Expect(selected(alertIndex(), "")).To(ConsistOf(
 			"OutdatedGuestDeviceDrivers",
 			"KubeVirtVMIOrdinalPodInterfaceName",
-			"VirtualMachineInstanceHasEphemeralHotplugVolume",
 			"VirtualMachineSnapshotFailed",
 		))
 	})
@@ -166,14 +163,14 @@ var _ = Describe("ForFlags", func() {
 		sel, err := selection.ForFlags(testNamespace, "", "", "", groups.GroupDefaults)
 		Expect(err).ToNot(HaveOccurred())
 
-		Expect(sel.Metrics).To(HaveLen(25))
+		Expect(sel.Metrics).To(HaveLen(24))
 		Expect(sel.RecordingRules).To(HaveLen(2))
-		Expect(sel.Alerts).To(HaveLen(4))
+		Expect(sel.Alerts).To(HaveLen(3))
 		Expect(sel.Empty).To(BeEmpty())
 
 		for _, g := range []groups.Name{
 			groups.GuestDrivers, groups.GuestAgent, groups.GuestOS,
-			groups.Inventory, groups.VMIInterfaces, groups.VMIHotplug,
+			groups.Inventory, groups.VMIInterfaces,
 		} {
 			Expect(sel.EnabledGroups).To(HaveKeyWithValue(g, true))
 		}
@@ -226,7 +223,7 @@ var _ = Describe("ForFlags with EveryGroup rule defaulting", func() {
 		sel, err := selection.ForFlags(testNamespace, "", "", "", groups.EveryGroup)
 		Expect(err).ToNot(HaveOccurred())
 
-		Expect(sel.Metrics).To(HaveLen(25))
+		Expect(sel.Metrics).To(HaveLen(24))
 		Expect(sel.Metrics).ToNot(HaveKey("kubevirt_vmi_memory_resident_bytes"))
 	})
 

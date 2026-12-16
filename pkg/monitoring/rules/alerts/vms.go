@@ -355,26 +355,6 @@ var guestFilesystemAlerts = []promv1.Rule{
 	},
 }
 
-var vmiHotplugAlerts = []promv1.Rule{
-	{
-		Alert: "VirtualMachineInstanceHasEphemeralHotplugVolume",
-		Expr:  intstr.FromString(withVMLabel("kubevirt_vmi_contains_ephemeral_hotplug_volume == 1")),
-		Annotations: map[string]string{
-			summaryAnnotationKey: "Virtual Machine Instance has Ephemeral Hotplug Volume(s). " +
-				"Ephemeral Hotplugs are deprecated and must be converted to persistent volumes! " +
-				"In a future release, feature gate `DeclarativeHotplugVolumes` will replace " +
-				"`HotplugVolumes` and as a result, any remaining ephemeral hotplug volumes will be " +
-				"automatically unplugged",
-			descriptionAnnotationKey: "Virtual Machine Instance {{ $labels.name }} in namespace " +
-				"{{ $labels.namespace }} has ephemeral hotplug volume(s) {{ $labels.volume_name }}.",
-		},
-		Labels: map[string]string{
-			severityAlertLabelKey:        "warning",
-			operatorHealthImpactLabelKey: "none",
-		},
-	},
-}
-
 var guestDriverAlerts = []promv1.Rule{
 	{
 		Alert: "OutdatedGuestDeviceDrivers",

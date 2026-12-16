@@ -128,7 +128,6 @@ var _ = Describe("Group Selection", Ordered, func() {
 		Expect(rules.AlertNames(pr)).To(ConsistOf(
 			"OutdatedGuestDeviceDrivers",
 			"KubeVirtVMIOrdinalPodInterfaceName",
-			"VirtualMachineInstanceHasEphemeralHotplugVolume",
 			"VirtualMachineSnapshotFailed",
 		))
 		Expect(rules.RecordingRuleNames(pr)).To(ConsistOf(
@@ -160,7 +159,6 @@ var _ = Describe("Group Selection", Ordered, func() {
 		Expect(rules.AlertNames(pr)).To(ConsistOf(
 			"OutdatedGuestDeviceDrivers",
 			"KubeVirtVMIOrdinalPodInterfaceName",
-			"VirtualMachineInstanceHasEphemeralHotplugVolume",
 			"VirtualMachineSnapshotFailed",
 			"VirtHandlerDaemonSetRolloutFailing",
 			"VirtHandlerRESTErrorsBurst",

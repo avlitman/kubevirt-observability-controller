@@ -51,7 +51,6 @@ const (
 	VMIGPU       Name = "vmi-gpu"
 
 	VMIInterfaces Name = "vmi-interfaces"
-	VMIHotplug    Name = "vmi-hotplug"
 
 	GuestAgent      Name = "guest-agent"
 	GuestFilesystem Name = "guest-filesystem"
@@ -165,11 +164,6 @@ var All = []Group{
 	{
 		Name:        VMIInterfaces,
 		Description: "Guest network interfaces and ordinal pod interface naming",
-		Default:     true,
-	},
-	{
-		Name:        VMIHotplug,
-		Description: "Ephemeral hotplug volumes pending migration to persistent ones",
 		Default:     true,
 	},
 

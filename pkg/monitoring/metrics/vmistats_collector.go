@@ -48,7 +48,6 @@ var (
 			vmiMigrationEndTime,
 			vmiVnicInfo,
 			vmiLauncherMemoryOverhead,
-			vmiEphemeralHotplugVolume,
 			vmiGuestOSInfo,
 			vmiGuestInterfaceInfo,
 			vmiGuestAgentConnected,
@@ -134,16 +133,6 @@ var (
 				"virt-launcher's infrastructure components.",
 		},
 		[]string{"namespace", "name"},
-	)
-
-	vmiEphemeralHotplugVolume = operatormetrics.NewGaugeVec(
-		operatormetrics.MetricOpts{
-			Name:        "kubevirt_vmi_contains_ephemeral_hotplug_volume",
-			ExtraFields: groups.Tag(groups.VMIHotplug),
-			Help: "Reported only for VMIs that contain an ephemeral " +
-				"hotplug volume.",
-		},
-		[]string{"namespace", "name", "volume_name"},
 	)
 
 	vmiGuestOSInfo = operatormetrics.NewGaugeVec(

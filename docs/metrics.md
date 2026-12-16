@@ -21,7 +21,6 @@
 | kubevirt_vmclone_info | `inventory` | Metric | Gauge | Information about VirtualMachineClones. |
 | kubevirt_vmexport_info | `inventory` | Metric | Gauge | Information about VirtualMachineExports. |
 | kubevirt_vmexport_ttl_expiration_timestamp_seconds | `inventory` | Metric | Gauge | Time at which a VirtualMachineExport will be deleted according to its TTL (status.ttlExpirationTime). |
-| kubevirt_vmi_contains_ephemeral_hotplug_volume | `vmi-hotplug` | Metric | Gauge | Reported only for VMIs that contain an ephemeral hotplug volume. |
 | kubevirt_vmi_cpu_system_usage_seconds_total | `vmi-cpu` | Metric | Counter | Total CPU time spent in system mode. |
 | kubevirt_vmi_cpu_usage_seconds_total | `vmi-cpu` | Metric | Counter | Total CPU time spent in all modes (sum of both vcpu and hypervisor usage). |
 | kubevirt_vmi_cpu_user_usage_seconds_total | `vmi-cpu` | Metric | Counter | Total CPU time spent in user mode. |
@@ -190,7 +189,6 @@ see
 | `vmi-dirty-rate` | off | Guest memory dirty rate |
 | `vmi-gpu` | off | Guest GPU utilization |
 | `vmi-interfaces` | on | Guest network interfaces and ordinal pod interface naming |
-| `vmi-hotplug` | on | Ephemeral hotplug volumes pending migration to persistent ones |
 | `guest-agent` | on | Guest hostname, timezone, and logged-in user count |
 | `guest-filesystem` | off | Guest filesystem capacity and usage |
 | `guest-os` | on | Guest operating system identity |

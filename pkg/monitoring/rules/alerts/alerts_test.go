@@ -99,21 +99,20 @@ var _ = Describe("Alerts", func() {
 		Expect(err).ToNot(HaveOccurred())
 
 		vmAlertNames := map[string]bool{
-			"VMCannotBeEvicted":                               true,
-			"KubeVirtVMIExcessiveMigrations":                  true,
-			"OutdatedVirtualMachineInstanceWorkloads":         true,
-			"OutdatedGuestDeviceDrivers":                      true,
-			"GuestVCPUQueueHighWarning":                       true,
-			"GuestVCPUQueueHighCritical":                      true,
-			"VirtualMachineStuckInUnhealthyState":             true,
-			"VirtualMachineStuckOnNode":                       true,
-			"KubeVirtVMGuestMemoryPressure":                   true,
-			"GuestFilesystemAlmostOutOfSpace":                 true,
-			"VirtualMachineInstanceHasEphemeralHotplugVolume": true,
-			"KubeVirtVMGuestMemoryAvailableLow":               true,
-			"KubeVirtVMIOrdinalPodInterfaceName":              true,
-			"VMNonRecoverableOSPanic":                         true,
-			"VirtualMachineSnapshotFailed":                    true,
+			"VMCannotBeEvicted":                       true,
+			"KubeVirtVMIExcessiveMigrations":          true,
+			"OutdatedVirtualMachineInstanceWorkloads": true,
+			"OutdatedGuestDeviceDrivers":              true,
+			"GuestVCPUQueueHighWarning":               true,
+			"GuestVCPUQueueHighCritical":              true,
+			"VirtualMachineStuckInUnhealthyState":     true,
+			"VirtualMachineStuckOnNode":               true,
+			"KubeVirtVMGuestMemoryPressure":           true,
+			"GuestFilesystemAlmostOutOfSpace":         true,
+			"KubeVirtVMGuestMemoryAvailableLow":       true,
+			"KubeVirtVMIOrdinalPodInterfaceName":      true,
+			"VMNonRecoverableOSPanic":                 true,
+			"VirtualMachineSnapshotFailed":            true,
 		}
 
 		var sawComponent, sawVM bool

@@ -53,7 +53,6 @@ duplicating anything:
 | `guest-os` | Guest operating system identity |
 | `inventory` | Snapshot, restore, export, clone, pool, migration, and network attachment inventory |
 | `vmi-interfaces` | Guest network interfaces, ordinal naming deprecation |
-| `vmi-hotplug` | Ephemeral hotplug volume deprecation |
 
 The `virt-*` control plane rules, VM and VMI status metrics, and the libvirt
 domain stats that mirror KubeVirt are off by default. See

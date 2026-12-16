@@ -66,7 +66,6 @@ var _ = Describe("PrometheusRule Reconciliation", func() {
 		Expect(rules.AlertNames(pr)).To(ConsistOf(
 			"OutdatedGuestDeviceDrivers",
 			"KubeVirtVMIOrdinalPodInterfaceName",
-			"VirtualMachineInstanceHasEphemeralHotplugVolume",
 			"VirtualMachineSnapshotFailed",
 		))
 	})

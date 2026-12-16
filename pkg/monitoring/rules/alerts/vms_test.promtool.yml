@@ -1212,32 +1212,6 @@ tests:
           name: vm-08
           vm: vm-08
 
-  # Ephemeral hotplug volumes are deprecated. The alert must fire with
-  # the vm typed resource label so it links to the VM resource page.
-  - interval: 1m
-    input_series:
-    - series: kubevirt_vmi_contains_ephemeral_hotplug_volume{namespace="test", name="vm-09", volume_name="hotplug-pvc"}
-      values: 1x10
-    alert_rule_test:
-    - eval_time: 2m
-      alertname: VirtualMachineInstanceHasEphemeralHotplugVolume
-      exp_alerts:
-      - exp_annotations:
-          summary: Virtual Machine Instance has Ephemeral Hotplug Volume(s). Ephemeral Hotplugs are deprecated and must be converted to persistent volumes! In a future release, feature gate `DeclarativeHotplugVolumes` will replace `HotplugVolumes` and as a result, any remaining ephemeral hotplug volumes will be automatically unplugged
-          description: Virtual Machine Instance vm-09 in namespace test has ephemeral hotplug volume(s) hotplug-pvc.
-          runbook_url: https://kubevirt.io/monitoring/runbooks/VirtualMachineInstanceHasEphemeralHotplugVolume
-        exp_labels:
-          openshift_io_alert_rule_component: openshift-virtualization-virtual-machine
-          openshift_io_alert_rule_layer: namespace
-          severity: warning
-          operator_health_impact: none
-          kubernetes_operator_part_of: kubevirt
-          kubernetes_operator_component: kubevirt
-          namespace: test
-          name: vm-09
-          volume_name: hotplug-pvc
-          vm: vm-09
-
   # A snapshot that is not ready moves from InProgress to Failed after 6m.
   # The two series differ only in phase, so the alert aggregates the phase
   # away: the 15m "for" timer must keep running across the transition and fire
