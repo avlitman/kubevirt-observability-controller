@@ -1,0 +1,156 @@
+# Rules are generated with the KubeVirt install namespace set to ci.
+rule_files:
+  - rules.yaml
+
+evaluation_interval: 1m
+
+tests:
+  - name: virt-api running count uses Running pods
+    interval: 1m
+    input_series:
+      - series: 'kube_pod_status_phase{namespace="ci", pod="virt-api-1", phase="Running"}'
+        values: "1x3"
+      - series: 'kube_pod_status_phase{namespace="ci", pod="virt-api-2", phase="Running"}'
+        values: "1x3"
+      - series: 'kube_pod_status_phase{namespace="ci", pod="virt-api-3", phase="Pending"}'
+        values: "1x3"
+    promql_expr_test:
+      - expr: cluster:kubevirt_virt_api_pods_running:count
+        eval_time: 1m
+        exp_samples:
+          - labels: cluster:kubevirt_virt_api_pods_running:count
+            value: 2
+
+  - name: virt-api running count falls back to up
+    interval: 1m
+    input_series:
+      - series: 'up{namespace="ci", pod="virt-api-1"}'
+        values: "1x3"
+      - series: 'up{namespace="ci", pod="virt-api-2"}'
+        values: "1x3"
+    promql_expr_test:
+      - expr: cluster:kubevirt_virt_api_pods_running:count
+        eval_time: 1m
+        exp_samples:
+          - labels: cluster:kubevirt_virt_api_pods_running:count
+            value: 2
+
+  - name: virt-api running count falls back to deployment replicas
+    interval: 1m
+    input_series:
+      - series: 'kube_deployment_status_replicas{namespace="ci", deployment="virt-api"}'
+        values: "3x3"
+    promql_expr_test:
+      - expr: cluster:kubevirt_virt_api_pods_running:count
+        eval_time: 1m
+        exp_samples:
+          - labels: cluster:kubevirt_virt_api_pods_running:count
+            value: 3
+
+  - name: virt-handler running count falls back to the DaemonSet
+    interval: 1m
+    input_series:
+      - series: 'kube_daemonset_status_number_ready{namespace="ci", daemonset="virt-handler"}'
+        values: "4x3"
+    promql_expr_test:
+      - expr: cluster:kubevirt_virt_handler_pods_running:count
+        eval_time: 1m
+        exp_samples:
+          - labels: cluster:kubevirt_virt_handler_pods_running:count
+            value: 4
+
+  - name: virt-api ready joins pod readiness with the component gauge
+    interval: 1m
+    input_series:
+      - series: 'kube_pod_status_ready{namespace="ci", pod="virt-api-1", condition="true"}'
+        values: "1x3"
+      - series: 'kube_pod_status_ready{namespace="ci", pod="virt-api-2", condition="true"}'
+        values: "1x3"
+      - series: 'kubevirt_virt_api_ready_status{namespace="ci", pod="virt-api-1"}'
+        values: "1x3"
+      - series: 'kubevirt_virt_api_ready_status{namespace="ci", pod="virt-api-2"}'
+        values: "0x3"
+    promql_expr_test:
+      - expr: cluster:kubevirt_virt_api_ready:sum
+        eval_time: 1m
+        exp_samples:
+          - labels: cluster:kubevirt_virt_api_ready:sum
+            value: 1
+
+  - name: virt-api ready falls back to the component gauge
+    interval: 1m
+    input_series:
+      - series: 'kubevirt_virt_api_ready_status{namespace="ci", pod="virt-api-1"}'
+        values: "1x3"
+      - series: 'kubevirt_virt_api_ready_status{namespace="ci", pod="virt-api-2"}'
+        values: "1x3"
+    promql_expr_test:
+      - expr: cluster:kubevirt_virt_api_ready:sum
+        eval_time: 1m
+        exp_samples:
+          - labels: cluster:kubevirt_virt_api_ready:sum
+            value: 2
+
+  - name: virt-api ready is zero when the deployment has no replicas
+    interval: 1m
+    input_series:
+      - series: 'kube_deployment_status_replicas{namespace="ci", deployment="virt-api"}'
+        values: "0x3"
+    promql_expr_test:
+      - expr: cluster:kubevirt_virt_api_ready:sum
+        eval_time: 1m
+        exp_samples:
+          - labels: cluster:kubevirt_virt_api_ready:sum
+            value: 0
+
+  - name: virt-handler ready is zero when the DaemonSet has no ready pods
+    interval: 1m
+    input_series:
+      - series: 'kube_daemonset_status_number_ready{namespace="ci", daemonset="virt-handler"}'
+        values: "0x3"
+    promql_expr_test:
+      - expr: cluster:kubevirt_virt_handler_ready:sum
+        eval_time: 1m
+        exp_samples:
+          - labels: cluster:kubevirt_virt_handler_ready:sum
+            value: 0
+
+  - name: virt-handler ready joins pod readiness with the component gauge
+    interval: 1m
+    input_series:
+      - series: 'kube_pod_status_ready{namespace="ci", pod="virt-handler-1", condition="true"}'
+        values: "1x3"
+      - series: 'kubevirt_virt_handler_ready_status{namespace="ci", pod="virt-handler-1"}'
+        values: "1x3"
+    promql_expr_test:
+      - expr: cluster:kubevirt_virt_handler_ready:sum
+        eval_time: 1m
+        exp_samples:
+          - labels: cluster:kubevirt_virt_handler_ready:sum
+            value: 1
+
+  - name: virt-controller leading sums leaders and is zero when absent
+    interval: 1m
+    input_series:
+      - series: 'kubevirt_virt_controller_leading_status{namespace="ci", pod="virt-controller-1"}'
+        values: "1x3"
+      - series: 'kubevirt_virt_controller_leading_status{namespace="ci", pod="virt-controller-2"}'
+        values: "0x3"
+    promql_expr_test:
+      - expr: cluster:kubevirt_virt_controller_leading:sum
+        eval_time: 1m
+        exp_samples:
+          - labels: cluster:kubevirt_virt_controller_leading:sum
+            value: 1
+
+  - name: virt-controller leading is zero without status series
+    interval: 1m
+    input_series:
+      - series: 'up{namespace="ci", pod="placeholder"}'
+        values: "1x3"
+    promql_expr_test:
+      - expr: cluster:kubevirt_virt_controller_leading:sum
+        eval_time: 1m
+        exp_samples:
+          - labels: cluster:kubevirt_virt_controller_leading:sum
+            value: 0

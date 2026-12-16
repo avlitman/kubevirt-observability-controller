@@ -43,6 +43,24 @@ func virtRecordingRules(namespace string) []operatorrules.RecordingRule {
 		},
 		{
 			MetricsOpts: operatormetrics.MetricOpts{
+				Name:        "cluster:kubevirt_virt_api_pods_running:count",
+				ExtraFields: groups.Tag(groups.VirtAPI),
+				Help:        "The number of virt-api pods that are running.",
+			},
+			MetricType: operatormetrics.GaugeType,
+			Expr:       intstr.FromString(podsRunningExpr(namespace, "api")),
+		},
+		{
+			MetricsOpts: operatormetrics.MetricOpts{
+				Name:        "cluster:kubevirt_virt_api_ready:sum",
+				ExtraFields: groups.Tag(groups.VirtAPI),
+				Help:        "The number of virt-api pods that are ready.",
+			},
+			MetricType: operatormetrics.GaugeType,
+			Expr:       intstr.FromString(readyExpr(namespace, "api", "kubevirt_virt_api_ready_status")),
+		},
+		{
+			MetricsOpts: operatormetrics.MetricOpts{
 				Name:        "cluster:kubevirt_virt_controller_pods_running:count",
 				ExtraFields: groups.Tag(groups.VirtController),
 				Help:        "The number of virt-controller pods that are running.",
@@ -69,6 +87,17 @@ func virtRecordingRules(namespace string) []operatorrules.RecordingRule {
 			},
 			MetricType: operatormetrics.GaugeType,
 			Expr:       intstr.FromString(readyExpr(namespace, "controller", "kubevirt_virt_controller_ready_status")),
+		},
+		{
+			MetricsOpts: operatormetrics.MetricOpts{
+				Name:        "cluster:kubevirt_virt_controller_leading:sum",
+				ExtraFields: groups.Tag(groups.VirtController),
+				Help:        "The number of virt-controller pods that are leading.",
+			},
+			MetricType: operatormetrics.GaugeType,
+			Expr: intstr.FromString(
+				fmt.Sprintf("sum(kubevirt_virt_controller_leading_status{namespace='%s'}) or vector(0)", namespace),
+			),
 		},
 		{
 			MetricsOpts: operatormetrics.MetricOpts{
@@ -121,16 +150,43 @@ func virtRecordingRules(namespace string) []operatorrules.RecordingRule {
 				fmt.Sprintf("sum(up{pod=~'virt-handler-.*', namespace='%s'}) or vector(0)", namespace),
 			),
 		},
+		{
+			MetricsOpts: operatormetrics.MetricOpts{
+				Name:        "cluster:kubevirt_virt_handler_pods_running:count",
+				ExtraFields: groups.Tag(groups.VirtHandler),
+				Help:        "The number of virt-handler pods that are running.",
+			},
+			MetricType: operatormetrics.GaugeType,
+			Expr:       intstr.FromString(podsRunningExpr(namespace, "handler")),
+		},
+		{
+			MetricsOpts: operatormetrics.MetricOpts{
+				Name:        "cluster:kubevirt_virt_handler_ready:sum",
+				ExtraFields: groups.Tag(groups.VirtHandler),
+				Help:        "The number of virt-handler pods that are ready.",
+			},
+			MetricType: operatormetrics.GaugeType,
+			Expr:       intstr.FromString(readyExpr(namespace, "handler", "kubevirt_virt_handler_ready_status")),
+		},
 	}
 }
 
-// workloadReplicasExpr is the Deployment replica count for virt-controller
-// and virt-operator.
+// workloadReplicasExpr is the real replica count from the Deployment or DaemonSet.
 func workloadReplicasExpr(namespace, component string) string {
-	return fmt.Sprintf("kube_deployment_status_replicas{namespace='%s', deployment='virt-%s'}", namespace, component)
+	if component == "handler" {
+		return fmt.Sprintf(
+			"kube_daemonset_status_number_ready{namespace='%s', daemonset='virt-%s'}",
+			namespace, component,
+		)
+	}
+	return fmt.Sprintf(
+		"kube_deployment_status_replicas{namespace='%s', deployment='virt-%s'}",
+		namespace, component,
+	)
 }
 
-// podsRunningExpr falls back to "up", then to the workload's replica count.
+// podsRunningExpr counts Running pods, then up, then the workload's replica count.
+// Matches kubevirt's recording rule so a missing kube-state-metrics series is not 0.
 func podsRunningExpr(namespace, component string) string {
 	runningExpr := fmt.Sprintf(
 		"count(kube_pod_status_phase{pod=~'virt-%s-.*', namespace='%s', phase='Running'} == 1)",
@@ -144,8 +200,8 @@ func podsRunningExpr(namespace, component string) string {
 	return fmt.Sprintf("%s or %s or %s", runningExpr, upFallbackExpr, workloadFallbackExpr)
 }
 
-// readyExpr falls back to the self-reported gauge, then to a real 0
-// (a Running pod whose own scrape is down, or 0 replicas).
+// readyExpr joins pod readiness with the component's own ready gauge, then
+// falls back to that gauge, a real 0 when the scrape is down, or 0 replicas.
 func readyExpr(namespace, component, readyStatusMetric string) string {
 	joinExpr := fmt.Sprintf(
 		"kube_pod_status_ready{pod=~'virt-%s-.*', namespace='%s', condition='true'} * on(pod, namespace) %s{namespace='%s'}",

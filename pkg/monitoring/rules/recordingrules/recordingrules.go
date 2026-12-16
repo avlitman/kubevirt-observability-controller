@@ -40,6 +40,7 @@ func sets(namespace string) [][]operatorrules.RecordingRule {
 		vmRecordingRules,
 		vmiRecordingRules,
 		vmsnapshotRecordingRules,
+		pvcRecordingRules,
 		networkAttachmentDefinitionRecordingRules,
 		deprecatedRecordingRules,
 	}

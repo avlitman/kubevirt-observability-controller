@@ -96,10 +96,15 @@
 | cluster:kubevirt_nodes_allocatable:count | `cluster-nodes` | Recording rule | Gauge | The number of allocatable nodes in the cluster. |
 | cluster:kubevirt_nodes_with_kvm:count | `cluster-nodes` | Recording rule | Gauge | The number of nodes in the cluster that have the devices.kubevirt.io/kvm resource available. |
 | cluster:kubevirt_non_schedulable_nodes:sum | `cluster-nodes` | Recording rule | Gauge | The number of non-schedulable nodes in the cluster. |
+| cluster:kubevirt_virt_api_pods_running:count | `virt-api` | Recording rule | Gauge | The number of virt-api pods that are running. |
+| cluster:kubevirt_virt_api_ready:sum | `virt-api` | Recording rule | Gauge | The number of virt-api pods that are ready. |
 | cluster:kubevirt_virt_api_up:sum | `virt-api` | Recording rule | Gauge | The number of virt-api pods that are up. |
+| cluster:kubevirt_virt_controller_leading:sum | `virt-controller` | Recording rule | Gauge | The number of virt-controller pods that are leading. |
 | cluster:kubevirt_virt_controller_pods_running:count | `virt-controller` | Recording rule | Gauge | The number of virt-controller pods that are running. |
 | cluster:kubevirt_virt_controller_ready:sum | `virt-controller` | Recording rule | Gauge | The number of virt-controller pods that are ready. |
 | cluster:kubevirt_virt_controller_up:sum | `virt-controller` | Recording rule | Gauge | The number of virt-controller pods that are up. |
+| cluster:kubevirt_virt_handler_pods_running:count | `virt-handler` | Recording rule | Gauge | The number of virt-handler pods that are running. |
+| cluster:kubevirt_virt_handler_ready:sum | `virt-handler` | Recording rule | Gauge | The number of virt-handler pods that are ready. |
 | cluster:kubevirt_virt_handler_up:sum | `virt-handler` | Recording rule | Gauge | The number of virt-handler pods that are up. |
 | cluster:kubevirt_virt_operator_leading:sum | `virt-operator` | Recording rule | Gauge | The number of virt-operator pods that are leading. |
 | cluster:kubevirt_virt_operator_pods_running:count | `virt-operator` | Recording rule | Gauge | The number of virt-operator pods that are running. |
@@ -132,6 +137,7 @@
 | node:kubevirt_vmi_phase:sum | `vmi-status` | Recording rule | Gauge | Sum of VMIs per phase and node. `phase` can be one of the following: [`Pending`, `Scheduling`, `Scheduled`, `Running`, `Succeeded`, `Failed`, `Unknown`]. |
 | pod_container:kubevirt_vm_memory_request_margin_based_on_rss_bytes:sum | `vm-status` | Recording rule | Gauge | Difference between requested memory and rss for VM containers (request margin). Can be negative when usage exceeds request. |
 | pod_container:kubevirt_vm_memory_request_margin_based_on_working_set_bytes:sum | `vm-status` | Recording rule | Gauge | Difference between requested memory and working set for VM containers (request margin). Can be negative when usage exceeds request. |
+| pvc:kubevirt_suspected_orphaned_storage_bytes:info | `cluster-storage` | Recording rule | Gauge | Suspected orphaned persistent volume claims with their requested storage size in bytes. A PVC is considered suspected orphaned when it is not mounted by any pod and not allocated to any KubeVirt virtual machine disk. |
 | pvc:kubevirt_vmsnapshot_labels:info | `vm-snapshot` | Recording rule | Gauge | Returns the labels of the persistent volume claims that are used for restoring virtual machines. |
 | vm:kubevirt_vmsnapshot_disks_restored:sum | `vm-snapshot` | Recording rule | Gauge | Returns the total number of virtual machine disks restored from the source virtual machine. |
 | vm:kubevirt_vmsnapshot_restored_bytes:sum | `vm-snapshot` | Recording rule | Gauge | Returns the amount of space in bytes restored from the source virtual machine. |
@@ -167,10 +173,11 @@ see
 | Group | Default | Description |
 |-------|---------|-------------|
 | `virt-api` | off | virt-api availability, REST errors, and deprecated API usage |
-| `virt-controller` | off | virt-controller availability and REST errors |
+| `virt-controller` | off | virt-controller availability, leadership, and REST errors |
 | `virt-handler` | off | virt-handler rollout health and REST errors |
 | `virt-operator` | off | virt-operator availability, leadership, and memory delta |
 | `cluster-nodes` | off | Node counts for KVM capacity and schedulability |
+| `cluster-storage` | off | Cluster storage capacity and allocation |
 | `vm-status` | off | VirtualMachine status, resources, and lifecycle timestamps |
 | `vm-snapshot` | off | VolumeSnapshot restore sizes and PVC labels |
 | `vmi-status` | off | VirtualMachineInstance status, vNICs, and launcher overhead |

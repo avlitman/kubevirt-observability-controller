@@ -127,8 +127,26 @@ var _ = Describe("Recording Rules", func() {
 		}
 
 		Expect(ruleNames).To(HaveKey("cluster:kubevirt_virt_api_up:sum"))
+		Expect(ruleNames).To(HaveKey("cluster:kubevirt_virt_api_pods_running:count"))
+		Expect(ruleNames).To(HaveKey("cluster:kubevirt_virt_api_ready:sum"))
 		Expect(ruleNames).To(HaveKey("cluster:kubevirt_virt_controller_up:sum"))
+		Expect(ruleNames).To(HaveKey("cluster:kubevirt_virt_controller_leading:sum"))
 		Expect(ruleNames).To(HaveKey("cluster:kubevirt_virt_handler_up:sum"))
+		Expect(ruleNames).To(HaveKey("cluster:kubevirt_virt_handler_pods_running:count"))
+		Expect(ruleNames).To(HaveKey("cluster:kubevirt_virt_handler_ready:sum"))
+	})
+
+	It("should include the suspected orphaned PVC recording rule", func() {
+		err := Register(registry, "kubevirt", nil)
+		Expect(err).ToNot(HaveOccurred())
+		rules := registry.ListRecordingRules()
+
+		ruleNames := make(map[string]bool)
+		for _, r := range rules {
+			ruleNames[r.GetOpts().Name] = true
+		}
+
+		Expect(ruleNames).To(HaveKey("pvc:kubevirt_suspected_orphaned_storage_bytes:info"))
 	})
 
 	Context("allowlist filtering", func() {
