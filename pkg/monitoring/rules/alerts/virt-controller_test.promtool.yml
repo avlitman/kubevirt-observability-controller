@@ -9,7 +9,8 @@ tests:
 - name: VirtControllerDown respects its firing delay
   interval: 1m
   input_series:
-  - series: kube_pod_status_phase{namespace="ci", pod="virt-controller-1", phase="Running"}
+  # Own scrape is down, so pods_running falls back to a real 0.
+  - series: up{namespace="ci", pod="virt-controller-1"}
     values: 0+0x20
   alert_rule_test:
   - eval_time: 8m
@@ -41,7 +42,7 @@ tests:
 - name: NoReadyVirtController stays silent when virt-controller is scaled to zero
   interval: 1m
   input_series:
-  - series: kube_pod_status_phase{namespace="ci", pod="virt-controller-1", phase="Running"}
+  - series: kube_deployment_status_replicas{namespace="ci", deployment="virt-controller"}
     values: 0+0x20
   alert_rule_test:
   - eval_time: 10m
@@ -68,6 +69,8 @@ tests:
     values: 1+0x20
   - series: kube_pod_status_ready{namespace="ci", pod="virt-controller-1", condition="true"}
     values: 0+0x20
+  - series: kubevirt_virt_controller_ready_status{namespace="ci", pod="virt-controller-1"}
+    values: 0+0x20
   alert_rule_test:
   - eval_time: 8m
     alertname: NoReadyVirtController
@@ -86,3 +89,63 @@ tests:
         kubernetes_operator_part_of: kubevirt
         kubernetes_operator_component: kubevirt
         namespace: ci
+- name: kube-state-metrics gap with a healthy virt-controller does not alert
+  interval: 1m
+  input_series:
+  - series: kubevirt_virt_controller_ready_status{namespace="ci", pod="virt-controller-1"}
+    values: 1+0x20
+  - series: kubevirt_virt_controller_ready_status{namespace="ci", pod="virt-controller-2"}
+    values: 1+0x20
+  - series: up{namespace="ci", pod="virt-controller-1"}
+    values: 1+0x20
+  - series: up{namespace="ci", pod="virt-controller-2"}
+    values: 1+0x20
+  promql_expr_test:
+  - expr: cluster:kubevirt_virt_controller_ready:sum
+    eval_time: 10m
+    exp_samples:
+    - labels: cluster:kubevirt_virt_controller_ready:sum
+      value: 2
+  - expr: cluster:kubevirt_virt_controller_pods_running:count
+    eval_time: 10m
+    exp_samples:
+    - labels: cluster:kubevirt_virt_controller_pods_running:count
+      value: 2
+  alert_rule_test:
+  - eval_time: 10m
+    alertname: NoReadyVirtController
+    exp_alerts: []
+  - eval_time: 10m
+    alertname: VirtControllerDown
+    exp_alerts: []
+  - eval_time: 10m
+    alertname: LowReadyVirtControllersCount
+    exp_alerts: []
+- name: running virt-controller whose own scrape is down is not ready
+  interval: 1m
+  input_series:
+  - series: kube_pod_status_phase{namespace="ci", pod="virt-controller-1", phase="Running"}
+    values: 1+0x20
+  - series: up{namespace="ci", pod="virt-controller-1"}
+    values: 0+0x20
+  alert_rule_test:
+  - eval_time: 8m
+    alertname: NoReadyVirtController
+    exp_alerts: []
+  - eval_time: 10m
+    alertname: NoReadyVirtController
+    exp_alerts:
+    - exp_annotations:
+        summary: No ready virt-controller was detected for the last 10 min.
+        runbook_url: https://kubevirt.io/monitoring/runbooks/NoReadyVirtController
+      exp_labels:
+        openshift_io_alert_rule_component: openshift-virtualization-operator
+        openshift_io_alert_rule_layer: cluster
+        severity: critical
+        operator_health_impact: critical
+        kubernetes_operator_part_of: kubevirt
+        kubernetes_operator_component: kubevirt
+        namespace: ci
+  - eval_time: 10m
+    alertname: VirtControllerDown
+    exp_alerts: []

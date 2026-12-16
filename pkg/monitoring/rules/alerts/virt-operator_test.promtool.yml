@@ -70,6 +70,65 @@ tests:
     values: 0+0x20
   - series: up{namespace="ci", pod="virt-operator-1"}
     values: 1+0x20
+  - series: kubevirt_virt_operator_ready_status{namespace="ci", pod="virt-operator-1"}
+    values: 0+0x20
+  alert_rule_test:
+  - eval_time: 8m
+    alertname: NoReadyVirtOperator
+    exp_alerts: []
+  - eval_time: 10m
+    alertname: NoReadyVirtOperator
+    exp_alerts:
+    - exp_annotations:
+        summary: No ready virt-operator was detected for the last 10 min.
+        runbook_url: https://kubevirt.io/monitoring/runbooks/NoReadyVirtOperator
+      exp_labels:
+        openshift_io_alert_rule_component: openshift-virtualization-operator
+        openshift_io_alert_rule_layer: cluster
+        severity: critical
+        operator_health_impact: critical
+        kubernetes_operator_part_of: kubevirt
+        kubernetes_operator_component: kubevirt
+        namespace: ci
+- name: kube-state-metrics gap with a healthy virt-operator does not alert
+  interval: 1m
+  input_series:
+  - series: kubevirt_virt_operator_ready_status{namespace="ci", pod="virt-operator-1"}
+    values: 1+0x20
+  - series: kubevirt_virt_operator_ready_status{namespace="ci", pod="virt-operator-2"}
+    values: 1+0x20
+  - series: up{namespace="ci", pod="virt-operator-1"}
+    values: 1+0x20
+  - series: up{namespace="ci", pod="virt-operator-2"}
+    values: 1+0x20
+  promql_expr_test:
+  - expr: cluster:kubevirt_virt_operator_ready:sum
+    eval_time: 10m
+    exp_samples:
+    - labels: cluster:kubevirt_virt_operator_ready:sum
+      value: 2
+  - expr: cluster:kubevirt_virt_operator_pods_running:count
+    eval_time: 10m
+    exp_samples:
+    - labels: cluster:kubevirt_virt_operator_pods_running:count
+      value: 2
+  alert_rule_test:
+  - eval_time: 10m
+    alertname: NoReadyVirtOperator
+    exp_alerts: []
+  - eval_time: 10m
+    alertname: LowReadyVirtOperatorsCount
+    exp_alerts: []
+  - eval_time: 10m
+    alertname: VirtOperatorDown
+    exp_alerts: []
+- name: running virt-operator whose own scrape is down is not ready
+  interval: 1m
+  input_series:
+  - series: kube_pod_status_phase{namespace="ci", pod="virt-operator-1", phase="Running"}
+    values: 1+0x20
+  - series: up{namespace="ci", pod="virt-operator-1"}
+    values: 0+0x20
   alert_rule_test:
   - eval_time: 8m
     alertname: NoReadyVirtOperator
