@@ -35,6 +35,7 @@ const (
 	VirtHandler    Name = "virt-handler"
 	VirtOperator   Name = "virt-operator"
 	ClusterNodes   Name = "cluster-nodes"
+	ClusterStorage Name = "cluster-storage"
 
 	VMStatus     Name = "vm-status"
 	VMSnapshot   Name = "vm-snapshot"
@@ -96,7 +97,7 @@ var All = []Group{
 	},
 	{
 		Name:        VirtController,
-		Description: "virt-controller availability and REST errors",
+		Description: "virt-controller availability, leadership, and REST errors",
 	},
 	{
 		Name:        VirtHandler,
@@ -109,6 +110,10 @@ var All = []Group{
 	{
 		Name:        ClusterNodes,
 		Description: "Node counts for KVM capacity and schedulability",
+	},
+	{
+		Name:        ClusterStorage,
+		Description: "Cluster storage capacity and allocation",
 	},
 
 	{
