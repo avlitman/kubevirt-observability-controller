@@ -1,0 +1,56 @@
+rule_files:
+  - rules.yaml
+
+evaluation_interval: 1m
+
+tests:
+  - name: aggregate feature gate configuration without scrape or replica labels
+    interval: 1m
+    input_series:
+      - series: 'kubevirt_hco_feature_gate_enabled{feature_gate="alignCPUs", phase="alpha", namespace="openshift-cnv", pod="hco-a", instance="10.0.0.1:8443", job="hco", endpoint="metrics"}'
+        values: '1 1'
+      - series: 'kubevirt_hco_feature_gate_enabled{feature_gate="alignCPUs", phase="alpha", namespace="openshift-cnv", pod="hco-b", instance="10.0.0.2:8443", job="hco", future_label="discard-me"}'
+        values: '1 1'
+      - series: 'kubevirt_hco_feature_gate_enabled{feature_gate="downwardMetrics", phase="beta", pod="hco-a"}'
+        values: '0 0'
+      - series: 'kubevirt_hco_feature_gate_enabled{feature_gate="downwardMetrics", phase="beta", pod="hco-b"}'
+        values: '0 0'
+      - series: 'kubevirt_hco_feature_gate_enabled{feature_gate="alignCPUs", phase="beta", pod="hco-a"}'
+        values: '0 0'
+    promql_expr_test:
+      - expr: cluster:kubevirt_hco_feature_gate_enabled:max
+        eval_time: 1m
+        exp_samples:
+          - labels: 'cluster:kubevirt_hco_feature_gate_enabled:max{feature_gate="alignCPUs", phase="alpha"}'
+            value: 1
+          - labels: 'cluster:kubevirt_hco_feature_gate_enabled:max{feature_gate="alignCPUs", phase="beta"}'
+            value: 0
+          - labels: 'cluster:kubevirt_hco_feature_gate_enabled:max{feature_gate="downwardMetrics", phase="beta"}'
+            value: 0
+
+  - name: report enabled when replicas disagree and preserve configuration changes
+    interval: 1m
+    input_series:
+      - series: 'kubevirt_hco_feature_gate_enabled{feature_gate="alignCPUs", phase="alpha", pod="hco-a"}'
+        values: '0 0 0'
+      - series: 'kubevirt_hco_feature_gate_enabled{feature_gate="alignCPUs", phase="alpha", pod="hco-b"}'
+        values: '1 1 0'
+    promql_expr_test:
+      - expr: cluster:kubevirt_hco_feature_gate_enabled:max
+        eval_time: 1m
+        exp_samples:
+          - labels: 'cluster:kubevirt_hco_feature_gate_enabled:max{feature_gate="alignCPUs", phase="alpha"}'
+            value: 1
+      - expr: cluster:kubevirt_hco_feature_gate_enabled:max
+        eval_time: 2m
+        exp_samples:
+          - labels: 'cluster:kubevirt_hco_feature_gate_enabled:max{feature_gate="alignCPUs", phase="alpha"}'
+            value: 0
+
+  - name: do not synthesize disabled gates when the source metric is absent
+    interval: 1m
+    input_series: []
+    promql_expr_test:
+      - expr: cluster:kubevirt_hco_feature_gate_enabled:max
+        eval_time: 1m
+        exp_samples: []

@@ -91,6 +91,7 @@
 | kubevirt_vmsnapshot_create_date_timestamp_seconds | `inventory` | Metric | Gauge | Virtual Machine Snapshot creation timestamp. |
 | kubevirt_vmsnapshot_info | `inventory` | Metric | Gauge | Information about VirtualMachineSnapshots. |
 | cluster:kubevirt_api_request_deprecated_total:sum | `virt-api` | Recording rule | Counter | The total number of requests to deprecated KubeVirt APIs, by API verb (e.g., LIST, WATCH). |
+| cluster:kubevirt_hco_feature_gate_enabled:max | `inventory` | Recording rule | Gauge | Whether an alpha or beta HyperConverged feature gate is configured as enabled (1) or disabled (0), by feature_gate and phase. Reports enabled if any replica reports enabled; absent when no source series is available. |
 | cluster:kubevirt_network_attachment_definition_info:sum | `inventory` | Recording rule | Gauge | Number of VirtualMachines attached to each NetworkAttachmentDefinition, summed for NetworkAttachmentDefinitions with this configuration. Two interfaces on one NetworkAttachmentDefinition count once. Keeps cni_type, ipam_type, udn_role, ovn_topology, and subnets_defined. subnets_defined is true when subnets is non-empty. A namespace/name reference is counted on that NetworkAttachmentDefinition. Each CNI plugin of one NetworkAttachmentDefinition is counted separately. |
 | cluster:kubevirt_nodes_allocatable:count | `cluster-nodes` | Recording rule | Gauge | The number of allocatable nodes in the cluster. |
 | cluster:kubevirt_nodes_with_kvm:count | `cluster-nodes` | Recording rule | Gauge | The number of nodes in the cluster that have the devices.kubevirt.io/kvm resource available. |
@@ -193,7 +194,7 @@ see
 | `guest-filesystem` | off | Guest filesystem capacity and usage |
 | `guest-os` | on | Guest operating system identity |
 | `guest-drivers` | on | Guest device driver versions and staleness |
-| `inventory` | on | Snapshot, restore, export, clone, pool, migration, and network attachment inventory |
+| `inventory` | on | Snapshot, restore, export, clone, pool, migration, network attachment, and HCO feature-gate inventory |
 | `deprecated` | off | Superseded recording rules kept for compatibility |
 
 ## Developing new metrics

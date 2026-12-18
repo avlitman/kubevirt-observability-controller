@@ -36,6 +36,7 @@ func sets(namespace string) [][]operatorrules.RecordingRule {
 		gpuRecordingRules,
 		nodesRecordingRules,
 		operatorRecordingRules,
+		hcoRecordingRules,
 		virtRecordingRules(namespace),
 		vmRecordingRules,
 		vmiRecordingRules,

@@ -72,6 +72,12 @@ var _ = Describe("Group registry", func() {
 		Expect(recordingRuleIndex()).ToNot(BeEmpty())
 	})
 
+	It("selects HCO feature-gate aggregation with the inventory group", func() {
+		index := recordingRuleIndex()
+		Expect(selected(index, "inventory")).To(ContainElement("cluster:kubevirt_hco_feature_gate_enabled:max"))
+		Expect(selected(index, "-inventory")).ToNot(ContainElement("cluster:kubevirt_hco_feature_gate_enabled:max"))
+	})
+
 	It("places every alert in a known group", func() {
 		Expect(alertIndex()).ToNot(BeEmpty())
 	})
@@ -144,6 +150,7 @@ var _ = Describe("Default selection", func() {
 		Expect(selected(recordingRuleIndex(), "")).To(ConsistOf(
 			"vmi:kubevirt_vmi_guest_device_driver_build_number:max",
 			"cluster:kubevirt_network_attachment_definition_info:sum",
+			"cluster:kubevirt_hco_feature_gate_enabled:max",
 		))
 	})
 
@@ -164,7 +171,7 @@ var _ = Describe("ForFlags", func() {
 		Expect(err).ToNot(HaveOccurred())
 
 		Expect(sel.Metrics).To(HaveLen(24))
-		Expect(sel.RecordingRules).To(HaveLen(2))
+		Expect(sel.RecordingRules).To(HaveLen(3))
 		Expect(sel.Alerts).To(HaveLen(3))
 		Expect(sel.Empty).To(BeEmpty())
 
@@ -215,6 +222,7 @@ var _ = Describe("ForFlags with EveryGroup rule defaulting", func() {
 		Expect(sel.Alerts).To(HaveLen(len(alertIndex())))
 		Expect(sel.Alerts).To(HaveKey("VirtAPIDown"))
 		Expect(sel.RecordingRules).To(HaveKey("cluster:kubevirt_virt_api_up:sum"))
+		Expect(sel.RecordingRules).To(HaveKey("cluster:kubevirt_hco_feature_gate_enabled:max"))
 	})
 
 	// The gate stops the PrometheusRule, not virt-handler's exporter, so

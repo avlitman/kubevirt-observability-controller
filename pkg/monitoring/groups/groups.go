@@ -189,7 +189,7 @@ var All = []Group{
 
 	{
 		Name:        Inventory,
-		Description: "Snapshot, restore, export, clone, pool, migration, and network attachment inventory",
+		Description: "Snapshot, restore, export, clone, pool, migration, network attachment, and HCO feature-gate inventory",
 		Default:     true,
 	},
 	{
