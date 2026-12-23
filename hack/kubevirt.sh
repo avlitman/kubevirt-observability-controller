@@ -15,7 +15,10 @@
 # limitations under the License.
 
 export KUBEVIRT_PROVIDER=k8s-1.36
-export KUBEVIRT_COMMIT="${KUBEVIRT_COMMIT:-69de3fcc847ae4a65faff3dcfce55ae433641060}"
+# Head of kubevirt/kubevirt#20423, which drops the metrics this controller
+# now publishes by default. The commit is not on main yet, so install falls
+# back to that pull ref when the SHA itself cannot be fetched.
+export KUBEVIRT_COMMIT="${KUBEVIRT_COMMIT:-18daef1ee01b3c5e490a3a13fefc2b5a87816d4e}"
 export KUBEVIRT_MEMORY_SIZE="${KUBEVIRT_MEMORY_SIZE:-9216M}"
 export KUBEVIRT_DEPLOY_NP=true
 export KUBEVIRT_DEPLOY_PROMETHEUS=true
@@ -38,8 +41,21 @@ function kubevirt::install() {
   local head
   head=$(git -C "${_base_dir}/_kubevirt" rev-parse HEAD 2>/dev/null || echo "")
   if [[ ${head} != "${KUBEVIRT_COMMIT}" ]]; then
-    if ! git -C "${_base_dir}/_kubevirt" fetch --quiet --depth 1 origin "${KUBEVIRT_COMMIT}" ||
-      ! git -C "${_base_dir}/_kubevirt" checkout --quiet FETCH_HEAD; then
+    if ! git -C "${_base_dir}/_kubevirt" fetch --quiet --depth 1 origin "${KUBEVIRT_COMMIT}"; then
+      # The pin can be a commit that exists only as the head of the migration
+      # PR. Fetch that ref, then refuse anything other than the pinned SHA.
+      if ! git -C "${_base_dir}/_kubevirt" fetch --quiet --depth 1 origin pull/20423/head; then
+        echo "ERROR: could not fetch KUBEVIRT_COMMIT=${KUBEVIRT_COMMIT} in ${_base_dir}/_kubevirt" >&2
+        exit 1
+      fi
+      local fetched
+      fetched=$(git -C "${_base_dir}/_kubevirt" rev-parse FETCH_HEAD)
+      if [[ ${fetched} != "${KUBEVIRT_COMMIT}" ]]; then
+        echo "ERROR: pull/20423/head is ${fetched}, wanted KUBEVIRT_COMMIT=${KUBEVIRT_COMMIT}" >&2
+        exit 1
+      fi
+    fi
+    if ! git -C "${_base_dir}/_kubevirt" checkout --quiet FETCH_HEAD; then
       echo "ERROR: could not check out KUBEVIRT_COMMIT=${KUBEVIRT_COMMIT} in ${_base_dir}/_kubevirt" >&2
       exit 1
     fi

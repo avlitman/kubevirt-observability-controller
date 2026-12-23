@@ -159,43 +159,44 @@
 
 ## Groups
 
-Metrics, recording rules, and alerts are selected by group. Groups marked
-`on` are enabled when no flag selects otherwise, which are exactly the
-ones KubeVirt does not publish itself. See
+Metrics, recording rules, and alerts are selected by group. A column marked
+`on` is enabled when that flag is empty, which is exactly the set
+KubeVirt does not publish itself. Metrics and rules can differ: KubeVirt can
+drop a group's metrics and keep its recording rules and alerts. See
 [deployment.md](deployment.md#selecting-what-to-expose) for the flag grammar.
 
-The Default column below is the metrics default, and the rules default when
-KubeVirt is publishing its own PrometheusRule. With `--enable-vmstats` it
-no longer is, and the alert and recording rule defaults widen to every group;
-see
+With `--enable-vmstats` the alert and recording rule defaults widen to
+every group, because that flag depends on the VMStatsCollector feature gate
+and the gate makes virt-operator skip prometheus-kubevirt-rules. The metrics
+column is unchanged. See
 [deployment.md](deployment.md#the-default-set-with---enable-vmstats).
 
-| Group | Default | Description |
-|-------|---------|-------------|
-| `virt-api` | off | virt-api availability, REST errors, and deprecated API usage |
-| `virt-controller` | off | virt-controller availability, leadership, and REST errors |
-| `virt-handler` | off | virt-handler rollout health and REST errors |
-| `virt-operator` | off | virt-operator availability, leadership, and memory delta |
-| `cluster-nodes` | off | Node counts for KVM capacity and schedulability |
-| `cluster-storage` | off | Cluster storage capacity and allocation |
-| `vm-status` | off | VirtualMachine status, resources, and lifecycle timestamps |
-| `vm-snapshot` | off | VolumeSnapshot restore sizes and PVC labels |
-| `vmi-status` | off | VirtualMachineInstance status, vNICs, and launcher overhead |
-| `vmi-migration` | off | Migration phase counts, outcomes, and timestamps |
-| `vmi-cpu` | off | Guest CPU time and load averages |
-| `vmi-memory` | off | Guest memory usage, swap traffic, and page faults |
-| `vmi-network` | off | Guest network interface traffic, errors, and drops |
-| `vmi-storage` | off | Guest block device IOPS, traffic, and latency |
-| `vmi-vcpu` | off | Per-vCPU time, wait, and delay |
-| `vmi-dirty-rate` | off | Guest memory dirty rate |
-| `vmi-gpu` | off | Guest GPU utilization |
-| `vmi-interfaces` | on | Guest network interfaces and ordinal pod interface naming |
-| `guest-agent` | on | Guest hostname, timezone, and logged-in user count |
-| `guest-filesystem` | off | Guest filesystem capacity and usage |
-| `guest-os` | on | Guest operating system identity |
-| `guest-drivers` | on | Guest device driver versions and staleness |
-| `inventory` | on | Snapshot, restore, export, clone, pool, migration, network attachment, and HCO feature-gate inventory |
-| `deprecated` | off | Superseded recording rules kept for compatibility |
+| Group | Metrics | Rules | Description |
+|-------|---------|-------|-------------|
+| `virt-api` | off | off | virt-api availability, REST errors, and deprecated API usage |
+| `virt-controller` | off | off | virt-controller availability, leadership, and REST errors |
+| `virt-handler` | off | off | virt-handler rollout health and REST errors |
+| `virt-operator` | off | off | virt-operator availability, leadership, and memory delta |
+| `cluster-nodes` | off | off | Node counts for KVM capacity and schedulability |
+| `cluster-storage` | off | off | Cluster storage capacity and allocation |
+| `vm-status` | on | off | VirtualMachine status, resources, and lifecycle timestamps |
+| `vm-snapshot` | off | off | VolumeSnapshot restore sizes and PVC labels |
+| `vmi-status` | on | off | VirtualMachineInstance status, vNICs, and launcher overhead |
+| `vmi-migration` | on | off | Migration phase counts, outcomes, and timestamps |
+| `vmi-cpu` | on | off | Guest CPU time and load averages |
+| `vmi-memory` | on | off | Guest memory usage, swap traffic, and page faults |
+| `vmi-network` | on | off | Guest network interface traffic, errors, and drops |
+| `vmi-storage` | on | off | Guest block device IOPS, traffic, and latency |
+| `vmi-vcpu` | on | off | Per-vCPU time, wait, and delay |
+| `vmi-dirty-rate` | on | off | Guest memory dirty rate |
+| `vmi-gpu` | off | off | Guest GPU utilization |
+| `vmi-interfaces` | on | on | Guest network interfaces and ordinal pod interface naming |
+| `guest-agent` | on | on | Guest hostname, timezone, and logged-in user count |
+| `guest-filesystem` | on | off | Guest filesystem capacity and usage |
+| `guest-os` | on | on | Guest operating system identity |
+| `guest-drivers` | on | on | Guest device driver versions and staleness |
+| `inventory` | on | on | Snapshot, restore, export, clone, pool, migration, network attachment, and HCO feature-gate inventory |
+| `deprecated` | off | off | Superseded recording rules kept for compatibility |
 
 ## Developing new metrics
 

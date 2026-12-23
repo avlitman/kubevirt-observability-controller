@@ -30,19 +30,20 @@ const metricsTemplate = `# {{.Title}}
 const groupsIntro = `
 ## Groups
 
-Metrics, recording rules, and alerts are selected by group. Groups marked
-` + "`on`" + ` are enabled when no flag selects otherwise, which are exactly the
-ones KubeVirt does not publish itself. See
+Metrics, recording rules, and alerts are selected by group. A column marked
+` + "`on`" + ` is enabled when that flag is empty, which is exactly the set
+KubeVirt does not publish itself. Metrics and rules can differ: KubeVirt can
+drop a group's metrics and keep its recording rules and alerts. See
 [deployment.md](deployment.md#selecting-what-to-expose) for the flag grammar.
 
-The Default column below is the metrics default, and the rules default when
-KubeVirt is publishing its own PrometheusRule. With ` + "`--enable-vmstats`" + ` it
-no longer is, and the alert and recording rule defaults widen to every group;
-see
+With ` + "`--enable-vmstats`" + ` the alert and recording rule defaults widen to
+every group, because that flag depends on the VMStatsCollector feature gate
+and the gate makes virt-operator skip prometheus-kubevirt-rules. The metrics
+column is unchanged. See
 [deployment.md](deployment.md#the-default-set-with---enable-vmstats).
 
-| Group | Default | Description |
-|-------|---------|-------------|
+| Group | Metrics | Rules | Description |
+|-------|---------|-------|-------------|
 `
 
 const footer = `
@@ -77,11 +78,15 @@ func main() {
 	out.WriteString(docs.BuildMetricsDocsWithCustomTemplate(title, metricsList, rulesList, metricsTemplate))
 	out.WriteString(groupsIntro)
 	for _, g := range groups.All {
-		state := "off"
+		metricsState := "off"
 		if g.Default {
-			state = "on"
+			metricsState = "on"
 		}
-		fmt.Fprintf(&out, "| `%s` | %s | %s |\n", g.Name, state, g.Description)
+		rulesState := "off"
+		if g.RulesDefault {
+			rulesState = "on"
+		}
+		fmt.Fprintf(&out, "| `%s` | %s | %s | %s |\n", g.Name, metricsState, rulesState, g.Description)
 	}
 	out.WriteString(footer)
 

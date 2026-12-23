@@ -120,19 +120,27 @@ var _ = Describe("Metrics Group Selection", Ordered, func() {
 		Expect(lib.RedeployController(kvNamespace, image, baselineArgs...)).To(Succeed())
 	})
 
-	// The reason the group layer exists: with no allowlist, nothing the
-	// controller exposes collides with a series KubeVirt already publishes.
-	It("should expose only the non-duplicating groups by default", func() {
+	// Empty flags select every metric KubeVirt no longer publishes, including
+	// the informer metrics and, with the poller on, the domain stats.
+	It("should expose the metrics KubeVirt no longer publishes", func() {
 		redeploy()
 
-		expectEventually("kubevirt_vmi_guest_hostname",
+		for _, name := range []string{
 			"kubevirt_vmi_info",
-			"kubevirt_vm_info",
+			"kubevirt_vmi_guest_hostname",
+			"kubevirt_vmi_guest_os_info",
 			"kubevirt_vmi_memory_resident_bytes",
 			"kubevirt_vmi_filesystem_used_bytes",
-		)
-		Expect(metrics.HasMetric(mustScrape(), "kubevirt_vmi_guest_os_info")).To(BeTrue(),
-			"guest-os is on by default")
+		} {
+			Eventually(func() bool {
+				out, err := metrics.Scrape(kvNamespace, metricsServiceName)
+				if err != nil {
+					return false
+				}
+				return metrics.HasMetric(out, name)
+			}, 5*time.Minute, 10*time.Second).Should(BeTrue(),
+				"%s is on by default", name)
+		}
 	})
 
 	It("should select a whole group by name", func() {
@@ -146,14 +154,12 @@ var _ = Describe("Metrics Group Selection", Ordered, func() {
 			"guest-agent owns the timezone metric too")
 	})
 
-	It("should add a group to the defaults with +", func() {
-		redeploy("--metrics-allowlist=+vmi-status")
+	It("should remove a group from the defaults with -", func() {
+		redeploy("--metrics-allowlist=-vmi-status")
 
-		expectEventually("kubevirt_vmi_info",
-			"kubevirt_vm_info",
+		expectEventually("kubevirt_vmi_guest_os_info",
+			"kubevirt_vmi_info",
 		)
-		Expect(metrics.HasMetric(mustScrape(), "kubevirt_vmi_guest_os_info")).To(BeTrue(),
-			"the default groups are still selected alongside vmi-status")
 	})
 })
 
