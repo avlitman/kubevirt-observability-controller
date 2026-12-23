@@ -78,16 +78,41 @@ Metrics, recording rules, and alerts are organised into **groups**. A group is
 a named bundle of items that belong together, metrics, the recording rules
 built on it, and the alerts that fire on those metrics/rules.
 
-Groups whose contents KubeVirt does not publish itself are enabled by default,
-so the zero-flag configuration never double-publishes a series. Every other
-group is off. `docs/metrics.md` lists each group, its default, and the items
-in it.
+A group's metrics are enabled by default when KubeVirt does not publish them.
+Its recording rules and alerts are enabled by default only when KubeVirt does
+not publish those. The two are separate: KubeVirt can drop the metrics and
+keep `prometheus-kubevirt-rules`. `docs/metrics.md` lists each group, both
+defaults, and the items in it.
+
+#### Upgrading and rolling back
+
+These defaults match KubeVirt `18daef1ee01b3c5e490a3a13fefc2b5a87816d4e`, the
+head of [kubevirt/kubevirt#20423](https://github.com/kubevirt/kubevirt/pull/20423).
+`hack/kubevirt.sh` pins that commit. That revision stops publishing the
+metrics this controller enables, and it still installs
+`prometheus-kubevirt-rules` while the `VMStatsCollector` feature gate is off.
+
+Roll KubeVirt to that revision and this controller in the same change, and
+roll both back together. `--enable-vmstats` and the `VMStatsCollector`
+feature gate go on in that same change. After that revision KubeVirt no
+longer exports the domain-stat groups (`vmi-cpu`, `vmi-memory`,
+`vmi-network`, `vmi-storage`, `vmi-vcpu`, `vmi-dirty-rate`,
+`guest-filesystem`), and the recording rules in `prometheus-kubevirt-rules`
+still read them. This controller collects those groups only while the flag
+is set, and virt-handler serves `/v1/vmstats` only while the gate is on.
+Turning the flag on also makes this controller publish every recording rule
+and alert, which lines up with the gate: virt-operator then skips
+`prometheus-kubevirt-rules`.
+
+`vm-status`, `vmi-status`, and `vmi-migration` come from the API and do not
+need the flag. The default kustomize overlay already passes
+`--enable-vmstats`.
 
 The three allowlist flags share one grammar:
 
 | Value | Meaning |
 |-------|---------|
-| `""` (default) | The groups KubeVirt does not publish |
+| `""` (default) | The groups KubeVirt does not publish for that flag |
 | `all` | Every group |
 | `none` | Nothing |
 | `a,b` | Exactly the contents of `a` and `b` |
@@ -107,9 +132,12 @@ delete it if it already exists. So in this configuration KubeVirt publishes no
 alerts and no recording rules, and there is nothing left to duplicate: holding
 the narrow default would leave `VirtAPIDown` and the rest published by nobody.
 
-`--metrics-allowlist` is unaffected. The gate stops the PrometheusRule, not
-virt-handler's exporter, so KubeVirt keeps publishing its own metrics and
-widening the metrics default would duplicate them.
+`--metrics-allowlist` is unaffected. It already selects every metric KubeVirt
+has dropped. Domain-stat groups (`vmi-cpu`, `vmi-memory`, `vmi-network`,
+`vmi-storage`, `vmi-vcpu`, `vmi-dirty-rate`, and `guest-filesystem`) are in
+that set, and the controller collects them only while this flag is set,
+because they come from the virt-handler poller. `vm-status`, `vmi-status`,
+and `vmi-migration` come from the API and do not need it.
 
 Each entry is either a group name or an individual item name, so
 `--metrics-allowlist=guest-drivers` and
@@ -121,8 +149,8 @@ the controller at startup.
 Resolution is logged once on startup:
 
 ```
-groups enabled  vmi-interfaces, guest-agent, guest-os, guest-drivers, inventory
-selection resolved  metrics=24 recordingRules=3 alerts=3
+groups enabled  vm-status, vmi-status, vmi-migration, vmi-cpu, vmi-memory, vmi-network, vmi-storage, vmi-vcpu, vmi-dirty-rate, vmi-interfaces, guest-agent, guest-filesystem, guest-os, guest-drivers, inventory
+selection resolved  metrics=88 recordingRules=3 alerts=3
 ```
 
 #### Replacing KubeVirt's monitoring

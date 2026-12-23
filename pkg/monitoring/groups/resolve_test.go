@@ -33,12 +33,13 @@ func TestGroups(t *testing.T) {
 }
 
 // index stands in for the real one: two items in a Default: true group and two
-// in a Default: false group.
+// in a Default: false group. virt-api stays off; virt-api does not, because
+// KubeVirt stopped publishing those metrics.
 var index = map[string]Name{
-	"kubevirt_vmi_guest_hostname":          GuestAgent,
-	"kubevirt_vmi_guest_timezone":          GuestAgent,
-	"kubevirt_vmi_cpu_usage_seconds_total": VMICPU,
-	"kubevirt_vmi_guest_load_1m":           VMICPU,
+	"kubevirt_vmi_guest_hostname": GuestAgent,
+	"kubevirt_vmi_guest_timezone": GuestAgent,
+	"kubevirt_virt_api_up":        VirtAPI,
+	"kubevirt_virt_api_ready":     VirtAPI,
 }
 
 var _ = Describe("Resolve", func() {
@@ -60,35 +61,35 @@ var _ = Describe("Resolve", func() {
 		Entry("all selects everything", "all",
 			[]string{
 				"kubevirt_vmi_guest_hostname", "kubevirt_vmi_guest_timezone",
-				"kubevirt_vmi_cpu_usage_seconds_total", "kubevirt_vmi_guest_load_1m",
+				"kubevirt_virt_api_up", "kubevirt_virt_api_ready",
 			}),
 		Entry("none selects nothing", "none", []string{}),
-		Entry("a bare group is absolute", "vmi-cpu",
-			[]string{"kubevirt_vmi_cpu_usage_seconds_total", "kubevirt_vmi_guest_load_1m"}),
-		Entry("a bare item is absolute", "kubevirt_vmi_guest_load_1m",
-			[]string{"kubevirt_vmi_guest_load_1m"}),
-		Entry("mixing a bare group and item is absolute", "vmi-cpu,kubevirt_vmi_guest_hostname",
+		Entry("a bare group is absolute", "virt-api",
+			[]string{"kubevirt_virt_api_up", "kubevirt_virt_api_ready"}),
+		Entry("a bare item is absolute", "kubevirt_virt_api_ready",
+			[]string{"kubevirt_virt_api_ready"}),
+		Entry("mixing a bare group and item is absolute", "virt-api,kubevirt_vmi_guest_hostname",
 			[]string{
-				"kubevirt_vmi_cpu_usage_seconds_total", "kubevirt_vmi_guest_load_1m",
+				"kubevirt_virt_api_up", "kubevirt_virt_api_ready",
 				"kubevirt_vmi_guest_hostname",
 			}),
-		Entry("+group adds to the defaults", "+vmi-cpu",
+		Entry("+group adds to the defaults", "+virt-api",
 			[]string{
 				"kubevirt_vmi_guest_hostname", "kubevirt_vmi_guest_timezone",
-				"kubevirt_vmi_cpu_usage_seconds_total", "kubevirt_vmi_guest_load_1m",
+				"kubevirt_virt_api_up", "kubevirt_virt_api_ready",
 			}),
 		Entry("-group removes from the defaults", "-guest-agent", []string{}),
 		Entry("-item removes a single default", "-kubevirt_vmi_guest_timezone",
 			[]string{"kubevirt_vmi_guest_hostname"}),
-		Entry("deltas combine", "+vmi-cpu,-kubevirt_vmi_guest_load_1m",
+		Entry("deltas combine", "+virt-api,-kubevirt_virt_api_ready",
 			[]string{
 				"kubevirt_vmi_guest_hostname", "kubevirt_vmi_guest_timezone",
-				"kubevirt_vmi_cpu_usage_seconds_total",
+				"kubevirt_virt_api_up",
 			}),
-		Entry("whitespace is ignored", " +vmi-cpu , -kubevirt_vmi_guest_load_1m ",
+		Entry("whitespace is ignored", " +virt-api , -kubevirt_virt_api_ready ",
 			[]string{
 				"kubevirt_vmi_guest_hostname", "kubevirt_vmi_guest_timezone",
-				"kubevirt_vmi_cpu_usage_seconds_total",
+				"kubevirt_virt_api_up",
 			}),
 	)
 
@@ -99,26 +100,26 @@ var _ = Describe("Resolve", func() {
 		},
 		Entry("an unknown name", "nonsense", "neither a known group nor a known name"),
 		Entry("a name from another artifact type", "VirtAPIDown", "neither a known group"),
-		Entry("mixed absolute and relative forms", "+vmi-cpu,guest-agent", "cannot mix"),
+		Entry("mixed absolute and relative forms", "+virt-api,guest-agent", "cannot mix"),
 		Entry("a sign with no name", "+", "no name after its sign"),
 		Entry("only signs", "+-", "no name after its sign"),
-		Entry("a repeated leading sign", "+-vmi-cpu", "more than one leading sign"),
-		Entry("signs the other way round", "-+vmi-cpu", "more than one leading sign"),
+		Entry("a repeated leading sign", "+-virt-api", "more than one leading sign"),
+		Entry("signs the other way round", "-+virt-api", "more than one leading sign"),
 		Entry("all with a sign", "+all", "cannot take a + prefix"),
 		Entry("none with a sign", "-none", "cannot take a - prefix"),
-		Entry("all combined with another entry", "all,vmi-cpu", "cannot be combined"),
+		Entry("all combined with another entry", "all,virt-api", "cannot be combined"),
 		Entry("only separators", ",,,", "no entries"),
 	)
 
 	It("suggests the intended name when the case is wrong", func() {
-		_, _, err := Resolve(index, "KUBEVIRT_VMI_GUEST_LOAD_1M", GroupDefaults)
-		Expect(err).To(MatchError(ContainSubstring(`did you mean "kubevirt_vmi_guest_load_1m"`)))
+		_, _, err := Resolve(index, "KUBEVIRT_VIRT_API_READY", GroupDefaults)
+		Expect(err).To(MatchError(ContainSubstring(`did you mean "kubevirt_virt_api_ready"`)))
 	})
 
 	It("does not let a delta resurrect an item removed earlier in the list", func() {
-		got, _, err := Resolve(index, "+kubevirt_vmi_guest_load_1m,-kubevirt_vmi_guest_load_1m", GroupDefaults)
+		got, _, err := Resolve(index, "+kubevirt_virt_api_ready,-kubevirt_virt_api_ready", GroupDefaults)
 		Expect(err).ToNot(HaveOccurred())
-		Expect(got).ToNot(HaveKey("kubevirt_vmi_guest_load_1m"))
+		Expect(got).ToNot(HaveKey("kubevirt_virt_api_ready"))
 	})
 
 	// The three flags share one group vocabulary, so a group with no items of
@@ -132,7 +133,7 @@ var _ = Describe("Resolve", func() {
 	})
 
 	It("reports nothing when every entry matched", func() {
-		_, empty, err := Resolve(index, "+vmi-cpu", GroupDefaults)
+		_, empty, err := Resolve(index, "+virt-api", GroupDefaults)
 		Expect(err).ToNot(HaveOccurred())
 		Expect(empty).To(BeEmpty())
 	})
@@ -146,7 +147,7 @@ var _ = Describe("Resolve under EveryGroup", func() {
 		got, _, err := Resolve(index, "", EveryGroup)
 		Expect(err).ToNot(HaveOccurred())
 		Expect(got).To(HaveLen(4))
-		Expect(got).To(HaveKey("kubevirt_vmi_cpu_usage_seconds_total"))
+		Expect(got).To(HaveKey("kubevirt_virt_api_up"))
 	})
 
 	// Removing the Default: true group is what separates the two modes: under
@@ -155,7 +156,7 @@ var _ = Describe("Resolve under EveryGroup", func() {
 		got, _, err := Resolve(index, "-guest-agent", EveryGroup)
 		Expect(err).ToNot(HaveOccurred())
 		Expect(slices.Sorted(maps.Keys(got))).To(ConsistOf(
-			"kubevirt_vmi_cpu_usage_seconds_total", "kubevirt_vmi_guest_load_1m",
+			"kubevirt_virt_api_up", "kubevirt_virt_api_ready",
 		))
 	})
 

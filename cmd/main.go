@@ -270,7 +270,7 @@ func main() {
 	// That same gate makes virt-operator skip prometheus-kubevirt-rules, so
 	// with the poller enabled nothing else publishes KubeVirt's alerts and
 	// recording rules and the controller has to publish all of them.
-	ruleDefaulting := groups.GroupDefaults
+	ruleDefaulting := groups.RuleDefaults
 	if enableVMStats {
 		ruleDefaulting = groups.EveryGroup
 	}

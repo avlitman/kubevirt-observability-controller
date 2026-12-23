@@ -32,20 +32,23 @@ const (
 // Defaulting says which groups an empty flag value resolves to, and which set
 // the relative form adjusts.
 //
-// Two modes exist because Group.Default answers "does KubeVirt publish this
-// itself?", and that answer is not the same for every artifact type. KubeVirt
-// always exports its own metrics, but virt-operator stops publishing the
-// prometheus-kubevirt-rules PrometheusRule once the VMStatsCollector feature
-// gate is on.
+// The modes exist because KubeVirt does not publish every artifact type of a
+// group together. It can drop a group's metrics and keep publishing that
+// group's recording rules and alerts, and with the VMStatsCollector feature
+// gate on it publishes no PrometheusRule at all.
 type Defaulting int
 
 const (
-	// GroupDefaults resolves to the groups with Default: true, the ones whose
-	// contents KubeVirt does not publish itself.
+	// GroupDefaults resolves to the groups with Default: true: the metrics
+	// KubeVirt does not publish itself.
 	GroupDefaults Defaulting = iota
 
+	// RuleDefaults resolves to the groups with RulesDefault: true: the
+	// recording rules and alerts KubeVirt does not publish itself.
+	RuleDefaults
+
 	// EveryGroup resolves to every group. It is for an artifact type nothing
-	// else publishes, where GroupDefaults would leave the remaining groups
+	// else publishes, where RuleDefaults would leave the remaining groups
 	// published by no one at all.
 	EveryGroup
 )
@@ -212,7 +215,15 @@ func defaultSet(index map[string]Name, defaulting Defaulting) map[string]bool {
 
 	out := make(map[string]bool)
 	for item, g := range index {
-		if group, ok := Lookup(g); ok && group.Default {
+		group, ok := Lookup(g)
+		if !ok {
+			continue
+		}
+		on := group.Default
+		if defaulting == RuleDefaults {
+			on = group.RulesDefault
+		}
+		if on {
 			out[item] = true
 		}
 	}

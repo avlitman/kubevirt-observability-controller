@@ -69,23 +69,24 @@ type Group struct {
 	Name        Name
 	Description string
 
-	// Default reports whether the group is enabled when no flag selects it
-	// and the flag resolves under GroupDefaults.
+	// Default reports whether the group's metrics are enabled when
+	// --metrics-allowlist is empty.
 	//
-	// Set it to true if, and only if, KubeVirt does not itself publish the
-	// group's contents. Running alongside KubeVirt must not double-publish a
-	// series, so a group that mirrors upstream defaults to off. Check a new
-	// group's contents against the KubeVirt release this tracks before
+	// Set it to true if, and only if, KubeVirt does not itself publish those
+	// metrics. Running alongside KubeVirt must not double-publish a series.
+	// Check a group's metrics against the KubeVirt release this tracks before
 	// setting it.
-	//
-	// This field cannot answer the question on its own for every artifact
-	// type, because what KubeVirt publishes depends on its configuration:
-	// virt-operator stops publishing the prometheus-kubevirt-rules
-	// PrometheusRule when the VMStatsCollector feature gate is on, while
-	// virt-handler exports its metrics either way. The rule flags therefore
-	// resolve under EveryGroup in that configuration, which ignores this
-	// field. See Defaulting.
 	Default bool
+
+	// RulesDefault reports whether the group's recording rules and alerts are
+	// enabled when their flags are empty and resolve under RuleDefaults.
+	//
+	// It stays false while KubeVirt still publishes those rules, including
+	// after KubeVirt has dropped the metrics in the same group. With
+	// --enable-vmstats the rule flags resolve under EveryGroup instead, which
+	// ignores this field: that flag depends on the VMStatsCollector feature
+	// gate, and the gate makes virt-operator skip prometheus-kubevirt-rules.
+	RulesDefault bool
 }
 
 // All is every group the controller knows about.
@@ -118,6 +119,7 @@ var All = []Group{
 	{
 		Name:        VMStatus,
 		Description: "VirtualMachine status, resources, and lifecycle timestamps",
+		Default:     true,
 	},
 	{
 		Name:        VMSnapshot,
@@ -126,35 +128,43 @@ var All = []Group{
 	{
 		Name:        VMIStatus,
 		Description: "VirtualMachineInstance status, vNICs, and launcher overhead",
+		Default:     true,
 	},
 	{
 		Name:        VMIMigration,
 		Description: "Migration phase counts, outcomes, and timestamps",
+		Default:     true,
 	},
 
 	{
 		Name:        VMICPU,
 		Description: "Guest CPU time and load averages",
+		Default:     true,
 	},
 	{
 		Name:        VMIMemory,
 		Description: "Guest memory usage, swap traffic, and page faults",
+		Default:     true,
 	},
 	{
 		Name:        VMINetwork,
 		Description: "Guest network interface traffic, errors, and drops",
+		Default:     true,
 	},
 	{
 		Name:        VMIStorage,
 		Description: "Guest block device IOPS, traffic, and latency",
+		Default:     true,
 	},
 	{
 		Name:        VMIVCPU,
 		Description: "Per-vCPU time, wait, and delay",
+		Default:     true,
 	},
 	{
 		Name:        VMIDirtyRate,
 		Description: "Guest memory dirty rate",
+		Default:     true,
 	},
 	{
 		Name:        VMIGPU,
@@ -162,35 +172,41 @@ var All = []Group{
 	},
 
 	{
-		Name:        VMIInterfaces,
-		Description: "Guest network interfaces and ordinal pod interface naming",
-		Default:     true,
+		Name:         VMIInterfaces,
+		Description:  "Guest network interfaces and ordinal pod interface naming",
+		Default:      true,
+		RulesDefault: true,
 	},
 
 	{
-		Name:        GuestAgent,
-		Description: "Guest hostname, timezone, and logged-in user count",
-		Default:     true,
+		Name:         GuestAgent,
+		Description:  "Guest hostname, timezone, and logged-in user count",
+		Default:      true,
+		RulesDefault: true,
 	},
 	{
 		Name:        GuestFilesystem,
 		Description: "Guest filesystem capacity and usage",
-	},
-	{
-		Name:        GuestOS,
-		Description: "Guest operating system identity",
 		Default:     true,
 	},
 	{
-		Name:        GuestDrivers,
-		Description: "Guest device driver versions and staleness",
-		Default:     true,
+		Name:         GuestOS,
+		Description:  "Guest operating system identity",
+		Default:      true,
+		RulesDefault: true,
+	},
+	{
+		Name:         GuestDrivers,
+		Description:  "Guest device driver versions and staleness",
+		Default:      true,
+		RulesDefault: true,
 	},
 
 	{
-		Name:        Inventory,
-		Description: "Snapshot, restore, export, clone, pool, migration, network attachment, and HCO feature-gate inventory",
-		Default:     true,
+		Name:         Inventory,
+		Description:  "Snapshot, restore, export, clone, pool, migration, network attachment, and HCO feature-gate inventory",
+		Default:      true,
+		RulesDefault: true,
 	},
 	{
 		Name:        Deprecated,
@@ -222,8 +238,8 @@ func Tag(n Name) map[string]string {
 	return map[string]string{Key: string(n)}
 }
 
-// Defaults returns the groups enabled when no flag selects otherwise and the
-// flag resolves under GroupDefaults.
+// Defaults returns the groups whose metrics are enabled when
+// --metrics-allowlist is empty.
 func Defaults() []Group {
 	var out []Group
 	for _, g := range All {

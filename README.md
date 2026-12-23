@@ -38,32 +38,32 @@ For detailed deployment options, configuration flags, and verification steps, se
 
 ## Selecting what to expose
 
-KubeVirt publishes most of these metrics, recording rules, and alerts itself.
-Running both without filtering double-publishes them.
+KubeVirt still publishes the recording rules and alerts. Running both without
+filtering double-publishes those. The metrics KubeVirt has dropped are on here
+by default.
 
 Selection works by **group**, a named bundle of metrics, recording rules, and
-alerts that belong together. Groups whose contents KubeVirt does not ship are
-enabled by default, so the default configuration adds observability without
-duplicating anything:
+alerts that belong together. A group's metrics are on by default when KubeVirt
+does not publish them, and its recording rules and alerts are on by default
+only when KubeVirt does not publish those either. KubeVirt can drop the metrics
+and keep the rules, so the two defaults are separate:
 
-| Group | What it adds |
-|-------|--------------|
-| `guest-drivers` | Guest device driver versions and staleness |
-| `guest-agent` | Guest hostname, timezone, logged-in user count |
-| `guest-os` | Guest operating system identity |
-| `inventory` | Snapshot, restore, export, clone, pool, migration, and network attachment inventory |
-| `vmi-interfaces` | Guest network interfaces, ordinal naming deprecation |
+| Group | Metrics on by default |
+|-------|------------------------|
+| `vm-status`, `vmi-status`, `vmi-migration` | VM, VMI, and migration state collected from the API |
+| `vmi-cpu`, `vmi-memory`, `vmi-network`, `vmi-storage`, `vmi-vcpu`, `vmi-dirty-rate`, `guest-filesystem` | Domain and guest stats. Collected only while `--enable-vmstats` is set |
+| `guest-drivers`, `guest-agent`, `guest-os`, `vmi-interfaces`, `inventory` | Signals KubeVirt does not publish |
 
-The `virt-*` control plane rules, VM and VMI status metrics, and the libvirt
-domain stats that mirror KubeVirt are off by default. See
+The recording rules and alerts in the VM, VMI, migration, and domain-stat
+groups stay off, because KubeVirt still ships them in
+`prometheus-kubevirt-rules`. The `virt-*` control plane groups stay off. See
 [docs/metrics.md](docs/metrics.md#groups) for the full group listing.
 
-One exception: with `--enable-vmstats`, the alert and recording rule defaults
-widen to every group. That flag requires KubeVirt's `VMStatsCollector` feature
-gate, which also makes virt-operator stop publishing `prometheus-kubevirt-rules`
-— so there is no longer anything to duplicate, and the narrow default would
-leave those rules published by nobody. Metric defaults are unchanged, since
-virt-handler keeps exporting its own metrics either way. See
+With `--enable-vmstats`, the alert and recording rule defaults widen to every
+group. That flag requires KubeVirt's `VMStatsCollector` feature gate, which
+also makes virt-operator stop publishing `prometheus-kubevirt-rules` — so
+there is no longer anything to duplicate, and the narrow rule default would
+leave those rules published by nobody. See
 [docs/deployment.md](docs/deployment.md#the-default-set-with---enable-vmstats).
 
 ### Changing the selection

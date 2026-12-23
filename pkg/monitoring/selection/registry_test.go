@@ -47,8 +47,8 @@ func metricIndex() map[string]groups.Name        { return indexes().Metrics }
 func recordingRuleIndex() map[string]groups.Name { return indexes().RecordingRules }
 func alertIndex() map[string]groups.Name         { return indexes().Alerts }
 
-func selected(index map[string]groups.Name, raw string) []string {
-	got, _, err := groups.Resolve(index, raw, groups.GroupDefaults)
+func selected(index map[string]groups.Name, raw string, defaulting groups.Defaulting) []string {
+	got, _, err := groups.Resolve(index, raw, defaulting)
 	Expect(err).ToNot(HaveOccurred())
 
 	out := make([]string, 0, len(got))
@@ -74,8 +74,8 @@ var _ = Describe("Group registry", func() {
 
 	It("selects HCO feature-gate aggregation with the inventory group", func() {
 		index := recordingRuleIndex()
-		Expect(selected(index, "inventory")).To(ContainElement("cluster:kubevirt_hco_feature_gate_enabled:max"))
-		Expect(selected(index, "-inventory")).ToNot(ContainElement("cluster:kubevirt_hco_feature_gate_enabled:max"))
+		Expect(selected(index, "inventory", groups.RuleDefaults)).To(ContainElement("cluster:kubevirt_hco_feature_gate_enabled:max"))
+		Expect(selected(index, "-inventory", groups.RuleDefaults)).ToNot(ContainElement("cluster:kubevirt_hco_feature_gate_enabled:max"))
 	})
 
 	It("places every alert in a known group", func() {
@@ -113,7 +113,7 @@ var _ = Describe("Group registry", func() {
 // KubeVirt does not publish the same series.
 var _ = Describe("Default selection", func() {
 	It("exposes exactly the metrics KubeVirt does not publish", func() {
-		Expect(selected(metricIndex(), "")).To(ConsistOf(
+		Expect(selected(metricIndex(), "", groups.GroupDefaults)).To(ConsistOf(
 			// guest-drivers
 			"kubevirt_vmi_guest_device_driver_build_number",
 			"kubevirt_guest_device_driver_minimum_build_number",
@@ -143,11 +143,85 @@ var _ = Describe("Default selection", func() {
 			"kubevirt_vmsnapshot_create_date_timestamp_seconds",
 			"kubevirt_vmi_migration_info",
 			"kubevirt_network_attachment_definition_info",
+			// guest-filesystem
+			"kubevirt_vmi_filesystem_capacity_bytes",
+			"kubevirt_vmi_filesystem_used_bytes",
+			// vm-status
+			"kubevirt_vm_create_date_timestamp_seconds",
+			"kubevirt_vm_disk_allocated_size_bytes",
+			"kubevirt_vm_error_status_last_transition_timestamp_seconds",
+			"kubevirt_vm_info",
+			"kubevirt_vm_labels",
+			"kubevirt_vm_migrating_status_last_transition_timestamp_seconds",
+			"kubevirt_vm_non_running_status_last_transition_timestamp_seconds",
+			"kubevirt_vm_resource_limits",
+			"kubevirt_vm_resource_requests",
+			"kubevirt_vm_running_status_last_transition_timestamp_seconds",
+			"kubevirt_vm_starting_status_last_transition_timestamp_seconds",
+			"kubevirt_vm_vnic_info",
+			// vmi-status
+			"kubevirt_vmi_info",
+			"kubevirt_vmi_launcher_memory_overhead_bytes",
+			"kubevirt_vmi_non_evictable",
+			"kubevirt_vmi_status_addresses",
+			"kubevirt_vmi_vnic_info",
+			// vmi-migration
+			"kubevirt_vmi_migration_end_time_seconds",
+			"kubevirt_vmi_migration_failed",
+			"kubevirt_vmi_migration_start_time_seconds",
+			"kubevirt_vmi_migration_succeeded",
+			"kubevirt_vmi_migrations_in_pending_phase",
+			"kubevirt_vmi_migrations_in_running_phase",
+			"kubevirt_vmi_migrations_in_scheduling_phase",
+			"kubevirt_vmi_migrations_in_unset_phase",
+			// vmi-cpu
+			"kubevirt_vmi_cpu_system_usage_seconds_total",
+			"kubevirt_vmi_cpu_usage_seconds_total",
+			"kubevirt_vmi_cpu_user_usage_seconds_total",
+			"kubevirt_vmi_guest_load_15m",
+			"kubevirt_vmi_guest_load_1m",
+			"kubevirt_vmi_guest_load_5m",
+			// vmi-memory
+			"kubevirt_vmi_memory_actual_balloon_bytes",
+			"kubevirt_vmi_memory_available_bytes",
+			"kubevirt_vmi_memory_cached_bytes",
+			"kubevirt_vmi_memory_domain_bytes",
+			"kubevirt_vmi_memory_pgmajfault_total",
+			"kubevirt_vmi_memory_pgminfault_total",
+			"kubevirt_vmi_memory_resident_bytes",
+			"kubevirt_vmi_memory_swap_in_traffic_bytes",
+			"kubevirt_vmi_memory_swap_out_traffic_bytes",
+			"kubevirt_vmi_memory_unused_bytes",
+			"kubevirt_vmi_memory_usable_bytes",
+			// vmi-network
+			"kubevirt_vmi_network_receive_bytes_total",
+			"kubevirt_vmi_network_receive_errors_total",
+			"kubevirt_vmi_network_receive_packets_dropped_total",
+			"kubevirt_vmi_network_receive_packets_total",
+			"kubevirt_vmi_network_transmit_bytes_total",
+			"kubevirt_vmi_network_transmit_errors_total",
+			"kubevirt_vmi_network_transmit_packets_dropped_total",
+			"kubevirt_vmi_network_transmit_packets_total",
+			// vmi-storage
+			"kubevirt_vmi_storage_flush_requests_total",
+			"kubevirt_vmi_storage_flush_times_seconds_total",
+			"kubevirt_vmi_storage_iops_read_total",
+			"kubevirt_vmi_storage_iops_write_total",
+			"kubevirt_vmi_storage_read_times_seconds_total",
+			"kubevirt_vmi_storage_read_traffic_bytes_total",
+			"kubevirt_vmi_storage_write_times_seconds_total",
+			"kubevirt_vmi_storage_write_traffic_bytes_total",
+			// vmi-vcpu
+			"kubevirt_vmi_vcpu_delay_seconds_total",
+			"kubevirt_vmi_vcpu_seconds_total",
+			"kubevirt_vmi_vcpu_wait_seconds_total",
+			// vmi-dirty-rate
+			"kubevirt_vmi_dirty_rate_bytes_per_second",
 		))
 	})
 
 	It("exposes exactly the recording rules KubeVirt does not publish", func() {
-		Expect(selected(recordingRuleIndex(), "")).To(ConsistOf(
+		Expect(selected(recordingRuleIndex(), "", groups.RuleDefaults)).To(ConsistOf(
 			"vmi:kubevirt_vmi_guest_device_driver_build_number:max",
 			"cluster:kubevirt_network_attachment_definition_info:sum",
 			"cluster:kubevirt_hco_feature_gate_enabled:max",
@@ -155,7 +229,7 @@ var _ = Describe("Default selection", func() {
 	})
 
 	It("exposes exactly the alerts KubeVirt does not publish", func() {
-		Expect(selected(alertIndex(), "")).To(ConsistOf(
+		Expect(selected(alertIndex(), "", groups.RuleDefaults)).To(ConsistOf(
 			"OutdatedGuestDeviceDrivers",
 			"KubeVirtVMIOrdinalPodInterfaceName",
 			"VirtualMachineSnapshotFailed",
@@ -167,21 +241,24 @@ var _ = Describe("Default selection", func() {
 // flags and the definitions, which was unreachable while it lived in cmd.
 var _ = Describe("ForFlags", func() {
 	It("resolves the default selection across all three types", func() {
-		sel, err := selection.ForFlags(testNamespace, "", "", "", groups.GroupDefaults)
+		sel, err := selection.ForFlags(testNamespace, "", "", "", groups.RuleDefaults)
 		Expect(err).ToNot(HaveOccurred())
 
-		Expect(sel.Metrics).To(HaveLen(24))
+		Expect(sel.Metrics).To(HaveLen(88))
 		Expect(sel.RecordingRules).To(HaveLen(3))
 		Expect(sel.Alerts).To(HaveLen(3))
 		Expect(sel.Empty).To(BeEmpty())
 
 		for _, g := range []groups.Name{
-			groups.GuestDrivers, groups.GuestAgent, groups.GuestOS,
+			groups.GuestDrivers, groups.GuestAgent, groups.GuestOS, groups.GuestFilesystem,
 			groups.Inventory, groups.VMIInterfaces,
+			groups.VMStatus, groups.VMIStatus, groups.VMIMigration,
+			groups.VMICPU, groups.VMIMemory, groups.VMINetwork, groups.VMIStorage,
+			groups.VMIVCPU, groups.VMIDirtyRate,
 		} {
 			Expect(sel.EnabledGroups).To(HaveKeyWithValue(g, true))
 		}
-		Expect(sel.EnabledGroups).ToNot(HaveKey(groups.VMIStatus))
+		Expect(sel.EnabledGroups).ToNot(HaveKey(groups.VirtAPI))
 	})
 
 	It("applies each flag to its own artifact type", func() {
@@ -225,14 +302,15 @@ var _ = Describe("ForFlags with EveryGroup rule defaulting", func() {
 		Expect(sel.RecordingRules).To(HaveKey("cluster:kubevirt_hco_feature_gate_enabled:max"))
 	})
 
-	// The gate stops the PrometheusRule, not virt-handler's exporter, so
-	// widening the metrics too would double-publish every series.
+	// EveryGroup widens rules only. The metrics default already includes every
+	// metric the pinned KubeVirt dropped, so this must not grow it further.
 	It("leaves the metrics defaulting untouched", func() {
 		sel, err := selection.ForFlags(testNamespace, "", "", "", groups.EveryGroup)
 		Expect(err).ToNot(HaveOccurred())
 
-		Expect(sel.Metrics).To(HaveLen(24))
-		Expect(sel.Metrics).ToNot(HaveKey("kubevirt_vmi_memory_resident_bytes"))
+		Expect(sel.Metrics).To(HaveLen(88))
+		Expect(sel.Metrics).To(HaveKey("kubevirt_vmi_memory_resident_bytes"))
+		Expect(sel.Metrics).To(HaveLen(len(metricIndex())))
 	})
 
 	It("still honours an explicit rule allowlist", func() {

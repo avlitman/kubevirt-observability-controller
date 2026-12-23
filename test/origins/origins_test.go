@@ -19,17 +19,19 @@ Copyright The KubeVirt Authors.
 // Package origins checks every group's Default flag against the KubeVirt
 // release the repository pins.
 //
-// A group is Default: true if, and only if, KubeVirt does not publish its
-// contents. Both directions matter and fail differently:
+// Group.Default is true if, and only if, KubeVirt does not publish the group's
+// metrics. Group.RulesDefault is the same question for recording rules and
+// alerts, which KubeVirt can keep after the metrics have moved. Both
+// directions matter and fail differently:
 //
-//   - a Default: true group KubeVirt also publishes gives duplicate series,
-//     which silently double-counts sum() aggregations
-//   - a Default: false group KubeVirt no longer publishes gives a coverage
-//     gap, where nobody exports the series at all
+//   - a default-on item KubeVirt also publishes gives duplicate series, which
+//     silently double-counts sum() aggregations
+//   - a default-off item KubeVirt no longer publishes gives a coverage gap,
+//     where nobody exports the series at all
 //
 // Metrics are being moved out of KubeVirt into this controller in stages, so
-// each Default flip has to land together with the pin bump for the KubeVirt
-// release that drops those metrics. This test is what ties the two together.
+// each flip has to land together with the pin bump for the KubeVirt release
+// that drops those series. This test is what ties the two together.
 package origins
 
 import (
@@ -106,44 +108,47 @@ var _ = Describe("Group defaults against the pinned KubeVirt", func() {
 		Expect(upstreamAlerting).ToNot(BeEmpty(), "found no alert declarations upstream")
 	})
 
-	series := func(idx selection.Indexes) map[string]groups.Name {
-		out := map[string]groups.Name{}
-		for name, g := range idx.Metrics {
-			out[name] = g
-		}
-		for name, g := range idx.RecordingRules {
-			out[name] = g
-		}
-		return out
-	}
-
-	It("has no default-on metric or recording rule that KubeVirt also publishes", func() {
-		found := offenders(series(index), upstreamSeries, true)
+	It("has no default-on metric that KubeVirt also publishes", func() {
+		found := offenders(index.Metrics, upstreamSeries, metricDefault, true)
 		Expect(found).To(BeEmpty(),
-			"these are on by default and the pinned KubeVirt publishes them too, so running "+
+			"these metrics are on by default and the pinned KubeVirt publishes them too, so running "+
 				"alongside KubeVirt would double-publish them. Set Default: false for the group, "+
 				"or bump KUBEVIRT_COMMIT to a release that drops them:\n%s", strings.Join(found, "\n"))
 	})
 
-	It("has no default-off metric or recording rule that KubeVirt has stopped publishing", func() {
-		found := offenders(series(index), upstreamSeries, false)
+	It("has no default-off metric that KubeVirt has stopped publishing", func() {
+		found := offenders(index.Metrics, upstreamSeries, metricDefault, false)
 		Expect(found).To(BeEmpty(),
-			"these are off by default but the pinned KubeVirt no longer publishes them, so nothing "+
+			"these metrics are off by default but the pinned KubeVirt no longer publishes them, so nothing "+
 				"would export them. Set Default: true for the group:\n%s", strings.Join(found, "\n"))
 	})
 
+	It("has no default-on recording rule that KubeVirt also publishes", func() {
+		found := offenders(index.RecordingRules, upstreamSeries, rulesDefault, true)
+		Expect(found).To(BeEmpty(),
+			"these recording rules are on by default and the pinned KubeVirt publishes them too. Set "+
+				"RulesDefault: false for the group, or bump KUBEVIRT_COMMIT:\n%s", strings.Join(found, "\n"))
+	})
+
+	It("has no default-off recording rule that KubeVirt has stopped publishing", func() {
+		found := offenders(index.RecordingRules, upstreamSeries, rulesDefault, false)
+		Expect(found).To(BeEmpty(),
+			"these recording rules are off by default but the pinned KubeVirt no longer publishes them, so "+
+				"nothing would record them. Set RulesDefault: true for the group:\n%s", strings.Join(found, "\n"))
+	})
+
 	It("has no default-on alert that KubeVirt also defines", func() {
-		found := offenders(index.Alerts, upstreamAlerting, true)
+		found := offenders(index.Alerts, upstreamAlerting, rulesDefault, true)
 		Expect(found).To(BeEmpty(),
 			"these alerts are on by default and the pinned KubeVirt defines them too. Set "+
-				"Default: false for the group, or bump KUBEVIRT_COMMIT:\n%s", strings.Join(found, "\n"))
+				"RulesDefault: false for the group, or bump KUBEVIRT_COMMIT:\n%s", strings.Join(found, "\n"))
 	})
 
 	It("has no default-off alert that KubeVirt has stopped defining", func() {
-		found := offenders(index.Alerts, upstreamAlerting, false)
+		found := offenders(index.Alerts, upstreamAlerting, rulesDefault, false)
 		Expect(found).To(BeEmpty(),
 			"these alerts are off by default but the pinned KubeVirt no longer defines them, so "+
-				"nothing would fire them. Set Default: true for the group:\n%s", strings.Join(found, "\n"))
+				"nothing would fire them. Set RulesDefault: true for the group:\n%s", strings.Join(found, "\n"))
 	})
 })
 
@@ -153,10 +158,10 @@ var _ = Describe("Group defaults against the pinned KubeVirt", func() {
 // All of them, not the first: a migration stage flips a whole group at once,
 // so violations arrive in batches, and aborting on the first would mean
 // fixing them one re-run at a time, in a different order each time.
-func offenders(items map[string]groups.Name, upstream map[string]bool, wantOn bool) []string {
+func offenders(items map[string]groups.Name, upstream map[string]bool, on func(groups.Name) bool, wantOn bool) []string {
 	var out []string
 	for name, g := range items {
-		if defaultOn(g) != wantOn {
+		if on(g) != wantOn {
 			continue
 		}
 		// On by default and upstream has it: duplicate. Off by default and
@@ -169,9 +174,14 @@ func offenders(items map[string]groups.Name, upstream map[string]bool, wantOn bo
 	return out
 }
 
-func defaultOn(n groups.Name) bool {
+func metricDefault(n groups.Name) bool {
 	g, ok := groups.Lookup(n)
 	return ok && g.Default
+}
+
+func rulesDefault(n groups.Name) bool {
+	g, ok := groups.Lookup(n)
+	return ok && g.RulesDefault
 }
 
 var docRowPattern = regexp.MustCompile(`^\|\s*([a-zA-Z_:0-9]+)\s*\|`)
