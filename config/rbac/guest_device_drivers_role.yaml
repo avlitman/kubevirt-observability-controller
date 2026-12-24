@@ -12,6 +12,7 @@ rules:
   - configmaps
   resourceNames:
   - kubevirt-guest-device-drivers-config
+  - kubevirt-vm-labels-config
   verbs:
   - get
   - list

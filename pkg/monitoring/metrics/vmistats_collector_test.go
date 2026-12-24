@@ -55,9 +55,11 @@ var _ = Describe("VMI Stats Collector", func() {
 			Expect(result.Labels[0]).To(Equal("node1"))
 			Expect(result.Labels[1]).To(Equal("default"))
 			Expect(result.Labels[2]).To(Equal("test-vmi"))
-			Expect(result.Labels[3]).To(Equal("running"))
-			Expect(result.Labels[4]).To(Equal("linux"))
-			Expect(result.Labels[5]).To(Equal("server"))
+			Expect(result.Labels[3]).To(Equal(""))
+			Expect(result.Labels[4]).To(Equal("running"))
+			Expect(result.Labels[5]).To(Equal("linux"))
+			Expect(result.Labels[6]).To(Equal("server"))
+			Expect(result.Labels[17]).To(Equal("false"))
 		})
 
 		It("should include guest OS info", func() {
@@ -78,10 +80,10 @@ var _ = Describe("VMI Stats Collector", func() {
 			}
 
 			result := CollectVMIInfo(vmi)
-			Expect(result.Labels[9]).To(Equal("5.15.0"))
-			Expect(result.Labels[11]).To(Equal("x86_64"))
-			Expect(result.Labels[12]).To(Equal("Fedora"))
-			Expect(result.Labels[13]).To(Equal("38"))
+			Expect(result.Labels[10]).To(Equal("5.15.0"))
+			Expect(result.Labels[12]).To(Equal("x86_64"))
+			Expect(result.Labels[13]).To(Equal("Fedora"))
+			Expect(result.Labels[14]).To(Equal("38"))
 		})
 
 		It("should report outdated when label is present", func() {
@@ -98,7 +100,38 @@ var _ = Describe("VMI Stats Collector", func() {
 			}
 
 			result := CollectVMIInfo(vmi)
-			Expect(result.Labels[15]).To(Equal("true"))
+			Expect(result.Labels[16]).To(Equal("true"))
+		})
+
+		It("should report the uid, a panic device, and the owning VM", func() {
+			storesRef.Store(&Stores{})
+			controller := true
+			vmi := &k6tv1.VirtualMachineInstance{
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "vmi1",
+					Namespace: "ns1",
+					UID:       "uid-1",
+					OwnerReferences: []metav1.OwnerReference{{
+						APIVersion: k6tv1.VirtualMachineGroupVersionKind.GroupVersion().String(),
+						Kind:       k6tv1.VirtualMachineGroupVersionKind.Kind,
+						Name:       "vm1",
+						Controller: &controller,
+					}},
+				},
+				Spec: k6tv1.VirtualMachineInstanceSpec{
+					Domain: k6tv1.DomainSpec{
+						Devices: k6tv1.Devices{
+							PanicDevices: []k6tv1.PanicDevice{{}},
+						},
+					},
+				},
+				Status: k6tv1.VirtualMachineInstanceStatus{Phase: k6tv1.Running},
+			}
+
+			result := CollectVMIInfo(vmi)
+			Expect(result.Labels[3]).To(Equal("uid-1"))
+			Expect(result.Labels[17]).To(Equal("true"))
+			Expect(result.ConstLabels).To(HaveKeyWithValue("vm", "vm1"))
 		})
 	})
 

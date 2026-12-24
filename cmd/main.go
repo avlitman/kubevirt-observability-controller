@@ -376,6 +376,13 @@ func main() {
 		os.Exit(1)
 	}
 
+	if err := mgr.Add(manager.RunnableFunc(func(ctx context.Context) error {
+		return metrics.StartVMLabelsInformer(ctx, mgr.GetConfig(), podNamespace)
+	})); err != nil {
+		setupLog.Error(err, "unable to add VM labels informer")
+		os.Exit(1)
+	}
+
 	if enableVMStats {
 		if vmstatsOpts.kubevirtNamespace == "" {
 			vmstatsOpts.kubevirtNamespace = podNamespace

@@ -19,16 +19,24 @@ Copyright The KubeVirt Authors.
 package metrics
 
 import (
+	"encoding/json"
+
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 
 	"github.com/rhobs/operator-observability-toolkit/pkg/operatormetrics"
+	appsv1 "k8s.io/api/apps/v1"
 	k8sv1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/client-go/tools/cache"
 
 	k6tv1 "kubevirt.io/api/core/v1"
+	instancetypev1beta1 "kubevirt.io/api/instancetype/v1beta1"
 )
+
+const mediumInstancetype = "u1.medium"
 
 var _ = Describe("VM Stats Collector", func() {
 	Describe("CollectVMsInfo", func() {
@@ -53,11 +61,13 @@ var _ = Describe("VM Stats Collector", func() {
 
 			results := CollectVMsInfo([]*k6tv1.VirtualMachine{vm})
 			Expect(results).To(HaveLen(1))
-			Expect(results[0].Labels[2]).To(Equal("linux"))
-			Expect(results[0].Labels[3]).To(Equal("server"))
-			Expect(results[0].Labels[4]).To(Equal("large"))
-			Expect(results[0].Labels[8]).To(Equal("running"))
+			Expect(results[0].Labels[2]).To(Equal(""))
+			Expect(results[0].Labels[3]).To(Equal("linux"))
+			Expect(results[0].Labels[4]).To(Equal("server"))
+			Expect(results[0].Labels[5]).To(Equal("large"))
 			Expect(results[0].Labels[9]).To(Equal("running"))
+			Expect(results[0].Labels[10]).To(Equal("running"))
+			Expect(results[0].Labels[11]).To(Equal("test-vm"))
 		})
 	})
 
@@ -117,6 +127,212 @@ var _ = Describe("VM Stats Collector", func() {
 				}
 			}
 			Expect(defaultCPUFound).To(BeTrue())
+		})
+
+		It("should apply a cluster instance type before reporting resources", func() {
+			store := cache.NewStore(cache.MetaNamespaceKeyFunc)
+			Expect(store.Add(&instancetypev1beta1.VirtualMachineClusterInstancetype{
+				ObjectMeta: metav1.ObjectMeta{Name: mediumInstancetype},
+				Spec: instancetypev1beta1.VirtualMachineInstancetypeSpec{
+					CPU:    instancetypev1beta1.CPUInstancetype{Guest: 4},
+					Memory: instancetypev1beta1.MemoryInstancetype{Guest: resource.MustParse("8Gi")},
+				},
+			})).To(Succeed())
+			storesRef.Store(&Stores{ClusterInstancetype: store})
+			DeferCleanup(func() { storesRef.Store(nil) })
+
+			vm := &k6tv1.VirtualMachine{
+				ObjectMeta: metav1.ObjectMeta{Name: "vm1", Namespace: "ns1"},
+				Spec: k6tv1.VirtualMachineSpec{
+					Instancetype: &k6tv1.InstancetypeMatcher{Name: mediumInstancetype},
+					Template: &k6tv1.VirtualMachineInstanceTemplateSpec{
+						Spec: k6tv1.VirtualMachineInstanceSpec{Domain: k6tv1.DomainSpec{}},
+					},
+				},
+			}
+
+			results := CollectResourceRequestsAndLimits([]*k6tv1.VirtualMachine{vm})
+			Expect(vm.Spec.Template.Spec.Domain.CPU).To(BeNil())
+			Expect(vm.Spec.Template.Spec.Domain.Memory).To(BeNil())
+
+			guestMemory := resource.MustParse("8Gi")
+			var cpu, memory bool
+			for _, r := range results {
+				if r.Metric != vmResourceRequests {
+					continue
+				}
+				if r.Labels[2] == "cpu" && r.Labels[4] == "guest_effective" {
+					cpu = true
+					Expect(r.Value).To(Equal(4.0))
+				}
+				if r.Labels[2] == "memory" && r.Labels[4] == "guest" {
+					memory = true
+					Expect(r.Value).To(Equal(float64(guestMemory.Value())))
+				}
+			}
+			Expect(cpu).To(BeTrue())
+			Expect(memory).To(BeTrue())
+		})
+
+		It("should use the instance type captured in the controller revision", func() {
+			live := cache.NewStore(cache.MetaNamespaceKeyFunc)
+			Expect(live.Add(&instancetypev1beta1.VirtualMachineClusterInstancetype{
+				ObjectMeta: metav1.ObjectMeta{Name: mediumInstancetype},
+				Spec: instancetypev1beta1.VirtualMachineInstancetypeSpec{
+					CPU:    instancetypev1beta1.CPUInstancetype{Guest: 1},
+					Memory: instancetypev1beta1.MemoryInstancetype{Guest: resource.MustParse("1Gi")},
+				},
+			})).To(Succeed())
+
+			captured := &instancetypev1beta1.VirtualMachineClusterInstancetype{
+				TypeMeta: metav1.TypeMeta{
+					APIVersion: instancetypev1beta1.SchemeGroupVersion.String(),
+					Kind:       "VirtualMachineClusterInstancetype",
+				},
+				ObjectMeta: metav1.ObjectMeta{Name: mediumInstancetype},
+				Spec: instancetypev1beta1.VirtualMachineInstancetypeSpec{
+					CPU:    instancetypev1beta1.CPUInstancetype{Guest: 4},
+					Memory: instancetypev1beta1.MemoryInstancetype{Guest: resource.MustParse("8Gi")},
+				},
+			}
+			raw, err := json.Marshal(captured)
+			Expect(err).NotTo(HaveOccurred())
+
+			revisions := cache.NewStore(cache.MetaNamespaceKeyFunc)
+			Expect(revisions.Add(&appsv1.ControllerRevision{
+				ObjectMeta: metav1.ObjectMeta{Name: "rev", Namespace: "ns1"},
+				Data:       runtime.RawExtension{Raw: raw},
+			})).To(Succeed())
+			storesRef.Store(&Stores{ClusterInstancetype: live, ControllerRevision: revisions})
+			DeferCleanup(func() { storesRef.Store(nil) })
+
+			vm := &k6tv1.VirtualMachine{
+				ObjectMeta: metav1.ObjectMeta{Name: "vm1", Namespace: "ns1"},
+				Spec: k6tv1.VirtualMachineSpec{
+					Instancetype: &k6tv1.InstancetypeMatcher{
+						Name: mediumInstancetype, RevisionName: "rev",
+					},
+					Template: &k6tv1.VirtualMachineInstanceTemplateSpec{
+						Spec: k6tv1.VirtualMachineInstanceSpec{Domain: k6tv1.DomainSpec{}},
+					},
+				},
+			}
+
+			results := CollectResourceRequestsAndLimits([]*k6tv1.VirtualMachine{vm})
+			var cpu bool
+			for _, r := range results {
+				if r.Metric == vmResourceRequests && r.Labels[2] == "cpu" && r.Labels[4] == "guest_effective" {
+					cpu = true
+					Expect(r.Value).To(Equal(4.0))
+				}
+			}
+			Expect(cpu).To(BeTrue())
+		})
+
+		It("should copy hugepages from the instance type", func() {
+			store := cache.NewStore(cache.MetaNamespaceKeyFunc)
+			Expect(store.Add(&instancetypev1beta1.VirtualMachineClusterInstancetype{
+				ObjectMeta: metav1.ObjectMeta{Name: mediumInstancetype},
+				Spec: instancetypev1beta1.VirtualMachineInstancetypeSpec{
+					CPU: instancetypev1beta1.CPUInstancetype{Guest: 4},
+					Memory: instancetypev1beta1.MemoryInstancetype{
+						Guest:     resource.MustParse("8Gi"),
+						Hugepages: &k6tv1.Hugepages{PageSize: "2Mi"},
+					},
+				},
+			})).To(Succeed())
+			storesRef.Store(&Stores{ClusterInstancetype: store})
+			DeferCleanup(func() { storesRef.Store(nil) })
+
+			vm := &k6tv1.VirtualMachine{
+				ObjectMeta: metav1.ObjectMeta{Name: "vm1", Namespace: "ns1"},
+				Spec: k6tv1.VirtualMachineSpec{
+					Instancetype: &k6tv1.InstancetypeMatcher{Name: mediumInstancetype},
+					Template: &k6tv1.VirtualMachineInstanceTemplateSpec{
+						Spec: k6tv1.VirtualMachineInstanceSpec{Domain: k6tv1.DomainSpec{}},
+					},
+				},
+			}
+
+			results := CollectResourceRequestsAndLimits([]*k6tv1.VirtualMachine{vm})
+			page := resource.MustParse("2Mi")
+			var found bool
+			for _, r := range results {
+				if r.Metric == vmResourceRequests && r.Labels[2] == "memory" && r.Labels[4] == "hugepages" {
+					found = true
+					Expect(r.Value).To(Equal(float64(page.Value())))
+				}
+			}
+			Expect(found).To(BeTrue())
+		})
+
+		It("should not replace a missing revision with the live instance type", func() {
+			live := cache.NewStore(cache.MetaNamespaceKeyFunc)
+			Expect(live.Add(&instancetypev1beta1.VirtualMachineClusterInstancetype{
+				ObjectMeta: metav1.ObjectMeta{Name: mediumInstancetype},
+				Spec: instancetypev1beta1.VirtualMachineInstancetypeSpec{
+					CPU:    instancetypev1beta1.CPUInstancetype{Guest: 8},
+					Memory: instancetypev1beta1.MemoryInstancetype{Guest: resource.MustParse("8Gi")},
+				},
+			})).To(Succeed())
+			storesRef.Store(&Stores{
+				ClusterInstancetype: live,
+				ControllerRevision:  cache.NewStore(cache.MetaNamespaceKeyFunc),
+			})
+			DeferCleanup(func() { storesRef.Store(nil) })
+
+			vm := &k6tv1.VirtualMachine{
+				ObjectMeta: metav1.ObjectMeta{Name: "vm1", Namespace: "ns1"},
+				Spec: k6tv1.VirtualMachineSpec{
+					Instancetype: &k6tv1.InstancetypeMatcher{
+						Name: mediumInstancetype, RevisionName: "missing",
+					},
+					Template: &k6tv1.VirtualMachineInstanceTemplateSpec{
+						Spec: k6tv1.VirtualMachineInstanceSpec{Domain: k6tv1.DomainSpec{}},
+					},
+				},
+			}
+
+			results := CollectResourceRequestsAndLimits([]*k6tv1.VirtualMachine{vm})
+			for _, r := range results {
+				if r.Metric == vmResourceRequests && r.Labels[2] == "cpu" && r.Labels[4] == "guest_effective" {
+					Expect(r.Value).To(Equal(1.0))
+				}
+			}
+		})
+
+		It("should skip the apply when the preference revision is missing", func() {
+			live := cache.NewStore(cache.MetaNamespaceKeyFunc)
+			Expect(live.Add(&instancetypev1beta1.VirtualMachineClusterInstancetype{
+				ObjectMeta: metav1.ObjectMeta{Name: mediumInstancetype},
+				Spec: instancetypev1beta1.VirtualMachineInstancetypeSpec{
+					CPU:    instancetypev1beta1.CPUInstancetype{Guest: 4},
+					Memory: instancetypev1beta1.MemoryInstancetype{Guest: resource.MustParse("8Gi")},
+				},
+			})).To(Succeed())
+			storesRef.Store(&Stores{
+				ClusterInstancetype: live,
+				ControllerRevision:  cache.NewStore(cache.MetaNamespaceKeyFunc),
+			})
+			DeferCleanup(func() { storesRef.Store(nil) })
+
+			vm := &k6tv1.VirtualMachine{
+				ObjectMeta: metav1.ObjectMeta{Name: "vm1", Namespace: "ns1"},
+				Spec: k6tv1.VirtualMachineSpec{
+					Instancetype: &k6tv1.InstancetypeMatcher{Name: mediumInstancetype},
+					Preference:   &k6tv1.PreferenceMatcher{Name: "pref", RevisionName: "missing"},
+					Template: &k6tv1.VirtualMachineInstanceTemplateSpec{
+						Spec: k6tv1.VirtualMachineInstanceSpec{Domain: k6tv1.DomainSpec{}},
+					},
+				},
+			}
+
+			results := CollectResourceRequestsAndLimits([]*k6tv1.VirtualMachine{vm})
+			for _, r := range results {
+				if r.Metric == vmResourceRequests && r.Labels[2] == "cpu" && r.Labels[4] == "guest_effective" {
+					Expect(r.Value).To(Equal(1.0))
+				}
+			}
 		})
 	})
 
@@ -180,6 +396,45 @@ var _ = Describe("VM Stats Collector", func() {
 		It("should return nil for VM without labels", func() {
 			vm := &k6tv1.VirtualMachine{
 				ObjectMeta: metav1.ObjectMeta{Name: "vm1", Namespace: "ns1"},
+			}
+			Expect(ReportVMLabels(vm)).To(BeNil())
+		})
+
+		It("should drop labels that are not on the allowlist", func() {
+			DeferCleanup(resetVMLabelsConfig)
+			updateVMLabelsConfig(&k8sv1.ConfigMap{Data: map[string]string{
+				"allowlist": "app",
+			}})
+
+			vm := &k6tv1.VirtualMachine{
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "vm1",
+					Namespace: "ns1",
+					Labels: map[string]string{
+						"app": "test",
+						"env": "dev",
+					},
+				},
+			}
+
+			results := ReportVMLabels(vm)
+			Expect(results).To(HaveLen(1))
+			Expect(results[0].ConstLabels).To(HaveKeyWithValue("label_app", "test"))
+			Expect(results[0].ConstLabels).NotTo(HaveKey("label_env"))
+		})
+
+		It("should drop ignored labels and skip the metric when nothing remains", func() {
+			DeferCleanup(resetVMLabelsConfig)
+			updateVMLabelsConfig(&k8sv1.ConfigMap{Data: map[string]string{
+				"ignorelist": "app",
+			}})
+
+			vm := &k6tv1.VirtualMachine{
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      "vm1",
+					Namespace: "ns1",
+					Labels:    map[string]string{"app": "test"},
+				},
 			}
 			Expect(ReportVMLabels(vm)).To(BeNil())
 		})

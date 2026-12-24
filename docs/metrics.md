@@ -9,7 +9,7 @@
 | kubevirt_vm_disk_allocated_size_bytes | `vm-status` | Metric | Gauge | Allocated disk size of a Virtual Machine in bytes. |
 | kubevirt_vm_error_status_last_transition_timestamp_seconds | `vm-status` | Metric | Counter | Virtual Machine last transition timestamp to error status. |
 | kubevirt_vm_info | `vm-status` | Metric | Gauge | Information about Virtual Machines. |
-| kubevirt_vm_labels | `vm-status` | Metric | Gauge | The metric exposes the VM labels as Prometheus labels. |
+| kubevirt_vm_labels | `vm-status` | Metric | Gauge | The metric exposes the VM labels as Prometheus labels. Configure allowed and ignored labels via the 'kubevirt-vm-labels-config' ConfigMap. |
 | kubevirt_vm_migrating_status_last_transition_timestamp_seconds | `vm-status` | Metric | Counter | Virtual Machine last transition timestamp to migrating status. |
 | kubevirt_vm_non_running_status_last_transition_timestamp_seconds | `vm-status` | Metric | Counter | Virtual Machine last transition timestamp to paused/stopped status. |
 | kubevirt_vm_resource_limits | `vm-status` | Metric | Gauge | Resource limits set for a Virtual Machine. |
