@@ -123,11 +123,12 @@ var (
 			Help:        "Information about Virtual Machines.",
 		},
 		[]string{
-			"name", "namespace",
+			"name", "namespace", "uid",
 			"os", "workload", "flavor",
 			"machine_type",
 			"instance_type", "preference",
 			"status", "status_group",
+			"vm",
 		},
 	)
 
@@ -165,7 +166,8 @@ var (
 		operatormetrics.MetricOpts{
 			Name:        "kubevirt_vm_labels",
 			ExtraFields: groups.Tag(groups.VMStatus),
-			Help:        "The metric exposes the VM labels as Prometheus labels.",
+			Help: "The metric exposes the VM labels as Prometheus labels. " +
+				"Configure allowed and ignored labels via the 'kubevirt-vm-labels-config' ConfigMap.",
 		},
 		vmLabelsSlice,
 	)
@@ -217,11 +219,12 @@ func CollectVMsInfo(vms []*k6tv1.VirtualMachine) []operatormetrics.CollectorResu
 		results = append(results, operatormetrics.CollectorResult{
 			Metric: vmInfo,
 			Labels: []string{
-				vm.Name, vm.Namespace,
+				vm.Name, vm.Namespace, string(vm.UID),
 				os, workload, flavor, machineType,
 				instanceType, preference,
 				strings.ToLower(string(vm.Status.PrintableStatus)),
 				GetVMStatusGroup(vm.Status.PrintableStatus),
+				vm.Name,
 			},
 			Value: 1.0,
 		})
@@ -276,7 +279,9 @@ func CollectResourceRequestsAndLimits(
 	results := make([]operatormetrics.CollectorResult, 0, len(vms))
 
 	for _, vm := range vms {
-		results = append(results, collectVMResourceRequestsAndLimits(vm)...)
+		vmCopy := vm.DeepCopy()
+		applyInstanceTypeAndPreference(vmCopy)
+		results = append(results, collectVMResourceRequestsAndLimits(vmCopy)...)
 	}
 
 	return results
@@ -524,6 +529,9 @@ func ReportVMLabels(vm *k6tv1.VirtualMachine) []operatormetrics.CollectorResult 
 
 	constLabels := make(map[string]string)
 	for key, value := range mergedLabels {
+		if !vmLabelsCfg.ShouldReport(key) {
+			continue
+		}
 		sanitized := SanitizeLabelName(key)
 		constLabels["label_"+sanitized] = value
 	}

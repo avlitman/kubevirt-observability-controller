@@ -25,6 +25,7 @@ import (
 
 	"github.com/rhobs/operator-observability-toolkit/pkg/operatormetrics"
 	k8sv1 "k8s.io/api/core/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/client-go/tools/cache"
 
@@ -62,12 +63,13 @@ var (
 			Help:        "Information about VirtualMachineInstances.",
 		},
 		[]string{
-			"node", "namespace", "name",
+			"node", "namespace", "name", "uid",
 			"phase", "os", "workload", "flavor",
 			"instance_type", "preference",
 			"guest_os_kernel_release", "guest_os_machine",
 			"guest_os_arch", "guest_os_name", "guest_os_version_id",
 			"evictable", "outdated",
+			"has_panic_device",
 			"vmi_pod",
 		},
 	)
@@ -233,20 +235,38 @@ func CollectVMIInfo(
 	kernelRelease, machineArch, name, versionID := GetGuestOSInfo(vmi)
 	machineType := getVMIMachine(vmi)
 	vmiPod := getVMIPod(vmi)
+	var relatedVMLabels map[string]string
+	if vmName := relatedVirtualMachineName(vmi); vmName != None {
+		relatedVMLabels = map[string]string{"vm": vmName}
+	}
 
 	return operatormetrics.CollectorResult{
 		Metric: vmiInfo,
 		Labels: []string{
-			vmi.Status.NodeName, vmi.Namespace, vmi.Name,
+			vmi.Status.NodeName, vmi.Namespace, vmi.Name, string(vmi.UID),
 			GetVMIPhase(vmi), os, workload, flavor,
 			instanceType, preference,
 			kernelRelease, machineType, machineArch, name, versionID,
 			strconv.FormatBool(IsVMIEvictable(vmi)),
 			strconv.FormatBool(IsVMIOutdated(vmi)),
+			strconv.FormatBool(hasPanicDevice(vmi)),
 			vmiPod,
 		},
-		Value: 1.0,
+		ConstLabels: relatedVMLabels,
+		Value:       1.0,
 	}
+}
+
+func relatedVirtualMachineName(vmi *k6tv1.VirtualMachineInstance) string {
+	owner := metav1.GetControllerOf(vmi)
+	if owner == nil || owner.Kind != k6tv1.VirtualMachineGroupVersionKind.Kind {
+		return None
+	}
+	return owner.Name
+}
+
+func hasPanicDevice(vmi *k6tv1.VirtualMachineInstance) bool {
+	return len(vmi.Spec.Domain.Devices.PanicDevices) > 0
 }
 
 func getVMIMachine(vmi *k6tv1.VirtualMachineInstance) string {

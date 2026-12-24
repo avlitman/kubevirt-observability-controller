@@ -110,7 +110,7 @@ metadata:
 rules:
 - apiGroups: [""]
   resources: ["configmaps"]
-  resourceNames: ["%[3]s"]
+  resourceNames: ["%[3]s", "kubevirt-vm-labels-config"]
   verbs: ["get", "list", "watch"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
