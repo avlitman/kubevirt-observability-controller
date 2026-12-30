@@ -152,9 +152,10 @@ var All = []Group{
 		Default:     true,
 	},
 	{
-		Name:        VMIStorage,
-		Description: "Guest block device IOPS, traffic, and latency",
-		Default:     true,
+		Name:         VMIStorage,
+		Description:  "Guest block device IOPS, traffic, and latency",
+		Default:      true,
+		RulesDefault: true,
 	},
 	{
 		Name:        VMIVCPU,

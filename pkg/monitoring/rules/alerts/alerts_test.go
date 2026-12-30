@@ -146,6 +146,7 @@ var _ = Describe("Alerts", func() {
 		operatorAlerts := map[string]bool{
 			"VirtLauncherPodsStuckFailed":     true,
 			"OrphanedVirtualMachineInstances": true,
+			"KubeVirtBlockIOLatencyHigh":      true,
 		}
 
 		var sawOperator, sawVM bool

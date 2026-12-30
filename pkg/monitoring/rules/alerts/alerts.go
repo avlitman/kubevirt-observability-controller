@@ -85,6 +85,7 @@ func All(namespace string) map[groups.Name][]promv1.Rule {
 		groups.VirtHandler:    virtHandlerAlerts(namespace),
 		groups.VirtOperator:   virtOperatorAlerts(namespace),
 		groups.VMIStatus:      clusterStatusAlerts,
+		groups.VMIStorage:     blockIOLatencyAlerts,
 	}
 	workload := map[groups.Name][]promv1.Rule{
 		groups.VMIStatus:       vmiStatusAlerts,

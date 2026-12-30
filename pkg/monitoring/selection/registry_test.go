@@ -234,6 +234,7 @@ var _ = Describe("Default selection", func() {
 			"OutdatedGuestDeviceDrivers",
 			"KubeVirtVMIOrdinalPodInterfaceName",
 			"VirtualMachineSnapshotFailed",
+			"KubeVirtBlockIOLatencyHigh",
 		))
 	})
 })
@@ -247,7 +248,7 @@ var _ = Describe("ForFlags", func() {
 
 		Expect(sel.Metrics).To(HaveLen(89))
 		Expect(sel.RecordingRules).To(HaveLen(3))
-		Expect(sel.Alerts).To(HaveLen(3))
+		Expect(sel.Alerts).To(HaveLen(4))
 		Expect(sel.Empty).To(BeEmpty())
 
 		for _, g := range []groups.Name{

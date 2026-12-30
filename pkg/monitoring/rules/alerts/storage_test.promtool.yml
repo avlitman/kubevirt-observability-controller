@@ -1,0 +1,112 @@
+# Rules are generated with the KubeVirt install namespace set to ci.
+rule_files:
+  - rules.yaml
+
+group_eval_order:
+  - recordingRules.rules
+  - alerts.rules
+
+evaluation_interval: 1m
+
+tests:
+  - name: KubeVirtBlockIOLatencyHigh stays pending until the for duration
+    interval: 1m
+    input_series:
+      - series: 'kubevirt_vmi_storage_io_latency_seconds_count{namespace="default",name="vm-slow",node="node1",pod="virt-launcher-vm-slow",disk="rootdisk",persistentvolumeclaim="rootdisk",operation="read"}'
+        values: '0+1x20'
+      - series: 'kubevirt_vmi_storage_io_latency_seconds_bucket{namespace="default",name="vm-slow",node="node1",pod="virt-launcher-vm-slow",disk="rootdisk",persistentvolumeclaim="rootdisk",operation="read",le="1"}'
+        values: '0+0x20'
+      - series: 'kubevirt_vmi_storage_io_latency_seconds_count{namespace="default",name="vm-ok",node="node1",pod="virt-launcher-vm-ok",disk="rootdisk",persistentvolumeclaim="rootdisk",operation="write"}'
+        values: '0+10x20'
+      - series: 'kubevirt_vmi_storage_io_latency_seconds_bucket{namespace="default",name="vm-ok",node="node1",pod="virt-launcher-vm-ok",disk="rootdisk",persistentvolumeclaim="rootdisk",operation="write",le="1"}'
+        values: '0+10x20'
+    alert_rule_test:
+      - alertname: KubeVirtBlockIOLatencyHigh
+        eval_time: 5m
+        exp_alerts: []
+      - alertname: KubeVirtBlockIOLatencyHigh
+        eval_time: 6m
+        exp_alerts:
+          - exp_labels:
+              openshift_io_alert_rule_component: openshift-virtualization-operator
+              openshift_io_alert_rule_layer: cluster
+              severity: warning
+              operator_health_impact: none
+              kubernetes_operator_part_of: kubevirt
+              kubernetes_operator_component: kubevirt
+              namespace: ci
+            exp_annotations:
+              summary: "Block I/O on a virtual machine is slower than 1 second."
+              description: "1 virtual machine(s) recorded block I/O slower than 1 second for 5 minutes. Operations of 30 seconds or more fall in this same histogram bucket."
+              runbook_url: https://kubevirt.io/monitoring/runbooks/KubeVirtBlockIOLatencyHigh
+
+  - name: KubeVirtBlockIOLatencyHigh counts each affected virtual machine once
+    interval: 1m
+    input_series:
+      - series: 'kubevirt_vmi_storage_io_latency_seconds_count{namespace="default",name="vm-a",node="node1",pod="virt-launcher-vm-a",disk="rootdisk",persistentvolumeclaim="root-a",operation="read"}'
+        values: '0+1x20'
+      - series: 'kubevirt_vmi_storage_io_latency_seconds_bucket{namespace="default",name="vm-a",node="node1",pod="virt-launcher-vm-a",disk="rootdisk",persistentvolumeclaim="root-a",operation="read",le="1"}'
+        values: '0+0x20'
+      - series: 'kubevirt_vmi_storage_io_latency_seconds_count{namespace="default",name="vm-a",node="node1",pod="virt-launcher-vm-a",disk="datadisk",persistentvolumeclaim="data-a",operation="flush"}'
+        values: '0+1x20'
+      - series: 'kubevirt_vmi_storage_io_latency_seconds_bucket{namespace="default",name="vm-a",node="node1",pod="virt-launcher-vm-a",disk="datadisk",persistentvolumeclaim="data-a",operation="flush",le="1"}'
+        values: '0+0x20'
+      - series: 'kubevirt_vmi_storage_io_latency_seconds_count{namespace="other",name="vm-b",node="node2",pod="virt-launcher-vm-b",disk="rootdisk",persistentvolumeclaim="root-b",operation="write"}'
+        values: '0+1x20'
+      - series: 'kubevirt_vmi_storage_io_latency_seconds_bucket{namespace="other",name="vm-b",node="node2",pod="virt-launcher-vm-b",disk="rootdisk",persistentvolumeclaim="root-b",operation="write",le="1.0"}'
+        values: '0+0x20'
+    alert_rule_test:
+      - alertname: KubeVirtBlockIOLatencyHigh
+        eval_time: 6m
+        exp_alerts:
+          - exp_labels:
+              openshift_io_alert_rule_component: openshift-virtualization-operator
+              openshift_io_alert_rule_layer: cluster
+              severity: warning
+              operator_health_impact: none
+              kubernetes_operator_part_of: kubevirt
+              kubernetes_operator_component: kubevirt
+              namespace: ci
+            exp_annotations:
+              summary: "Block I/O on a virtual machine is slower than 1 second."
+              description: "2 virtual machine(s) recorded block I/O slower than 1 second for 5 minutes. Operations of 30 seconds or more fall in this same histogram bucket."
+              runbook_url: https://kubevirt.io/monitoring/runbooks/KubeVirtBlockIOLatencyHigh
+
+  - name: KubeVirtBlockIOLatencyHigh does not fire when every operation is within 1s
+    interval: 1m
+    input_series:
+      - series: 'kubevirt_vmi_storage_io_latency_seconds_count{namespace="default",name="vm-ok",node="node1",pod="virt-launcher-vm-ok",disk="rootdisk",persistentvolumeclaim="rootdisk",operation="read"}'
+        values: '0+10x20'
+      - series: 'kubevirt_vmi_storage_io_latency_seconds_bucket{namespace="default",name="vm-ok",node="node1",pod="virt-launcher-vm-ok",disk="rootdisk",persistentvolumeclaim="rootdisk",operation="read",le="1"}'
+        values: '0+10x20'
+    alert_rule_test:
+      - alertname: KubeVirtBlockIOLatencyHigh
+        eval_time: 15m
+        exp_alerts: []
+
+  - name: KubeVirtBlockIOLatencyHigh resolves after latency returns below 1s
+    interval: 1m
+    input_series:
+      - series: 'kubevirt_vmi_storage_io_latency_seconds_count{namespace="default",name="vm-slow",node="node1",pod="virt-launcher-vm-slow",disk="rootdisk",persistentvolumeclaim="rootdisk",operation="read"}'
+        values: '0+1x6 6+0x20'
+      - series: 'kubevirt_vmi_storage_io_latency_seconds_bucket{namespace="default",name="vm-slow",node="node1",pod="virt-launcher-vm-slow",disk="rootdisk",persistentvolumeclaim="rootdisk",operation="read",le="1"}'
+        values: '0+0x27'
+    alert_rule_test:
+      - alertname: KubeVirtBlockIOLatencyHigh
+        eval_time: 6m
+        exp_alerts:
+          - exp_labels:
+              openshift_io_alert_rule_component: openshift-virtualization-operator
+              openshift_io_alert_rule_layer: cluster
+              severity: warning
+              operator_health_impact: none
+              kubernetes_operator_part_of: kubevirt
+              kubernetes_operator_component: kubevirt
+              namespace: ci
+            exp_annotations:
+              summary: "Block I/O on a virtual machine is slower than 1 second."
+              description: "1 virtual machine(s) recorded block I/O slower than 1 second for 5 minutes. Operations of 30 seconds or more fall in this same histogram bucket."
+              runbook_url: https://kubevirt.io/monitoring/runbooks/KubeVirtBlockIOLatencyHigh
+      - alertname: KubeVirtBlockIOLatencyHigh
+        eval_time: 15m
+        exp_alerts: []

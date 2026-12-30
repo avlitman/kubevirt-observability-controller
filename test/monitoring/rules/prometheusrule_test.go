@@ -67,6 +67,7 @@ var _ = Describe("PrometheusRule Reconciliation", func() {
 			"OutdatedGuestDeviceDrivers",
 			"KubeVirtVMIOrdinalPodInterfaceName",
 			"VirtualMachineSnapshotFailed",
+			"KubeVirtBlockIOLatencyHigh",
 		))
 	})
 
@@ -94,12 +95,15 @@ var _ = Describe("PrometheusRule Reconciliation", func() {
 				Expect(r.Labels).To(HaveKeyWithValue(
 					"kubernetes_operator_component", "kubevirt"),
 					"alert %s missing component label", r.Alert)
+				component, layer := "openshift-virtualization-virtual-machine", "namespace"
+				if r.Alert == "KubeVirtBlockIOLatencyHigh" {
+					component, layer = "openshift-virtualization-operator", "cluster"
+				}
 				Expect(r.Labels).To(HaveKeyWithValue(
-					"openshift_io_alert_rule_component",
-					"openshift-virtualization-virtual-machine"),
+					"openshift_io_alert_rule_component", component),
 					"alert %s missing classification component label", r.Alert)
 				Expect(r.Labels).To(HaveKeyWithValue(
-					"openshift_io_alert_rule_layer", "namespace"),
+					"openshift_io_alert_rule_layer", layer),
 					"alert %s missing classification layer label", r.Alert)
 				Expect(r.Annotations).To(HaveKey("runbook_url"),
 					"alert %s missing runbook_url annotation", r.Alert)

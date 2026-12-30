@@ -187,7 +187,7 @@ column is unchanged. See
 | `vmi-cpu` | on | off | Guest CPU time and load averages |
 | `vmi-memory` | on | off | Guest memory usage, swap traffic, and page faults |
 | `vmi-network` | on | off | Guest network interface traffic, errors, and drops |
-| `vmi-storage` | on | off | Guest block device IOPS, traffic, and latency |
+| `vmi-storage` | on | on | Guest block device IOPS, traffic, and latency |
 | `vmi-vcpu` | on | off | Per-vCPU time, wait, and delay |
 | `vmi-dirty-rate` | on | off | Guest memory dirty rate |
 | `vmi-gpu` | off | off | Guest GPU utilization |
